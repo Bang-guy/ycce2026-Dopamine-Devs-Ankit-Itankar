@@ -353,7 +353,7 @@ SUB-SURFACE/
 │   ├── ta-vite.config.ts
 │   ├── ta-tsconfig.json
 │   ├── package.json
-│   └── ta-package-lock.json
+│   └── package-lock.json
 │
 ├── backend/
 │   ├── main.py
