@@ -2,13 +2,14 @@
 
 ## Run locally
 
-Run these commands from the repository root in PowerShell. Create the virtual
-environment once; the environment directory is ignored by Git.
+Run these commands from the repository root in PowerShell. The PC 3 solver
+environment uses Python 3.11 for Windows OpenSeesPy compatibility. Create the
+virtual environment once; the environment directory is ignored by Git.
 
 ```powershell
-py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r .\engines\structural\requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn engines.structural.api:app --host 0.0.0.0 --port 8002
+py -3.11 -m venv .venv-pc3
+.\.venv-pc3\Scripts\python.exe -m pip install -r .\engines\structural\requirements.txt
+.\.venv-pc3\Scripts\python.exe -m uvicorn engines.structural.api:app --host 0.0.0.0 --port 8002
 ```
 
 Open `http://localhost:8002/docs` for the offline API documentation.
@@ -16,7 +17,7 @@ Open `http://localhost:8002/docs` for the offline API documentation.
 Run the structural API tests with:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest .\tests\test_structural_api.py -q
+.\.venv-pc3\Scripts\python.exe -m pytest .\tests -q
 ```
 
 ## Provided endpoints
@@ -44,3 +45,11 @@ displacement > 0.050 metres
 
 It does not claim that a structural result is real-world safe. Displacements and shoring
 Factor of Safety values must be supplied by an engineering simulation or calculation.
+
+## Solver verification benchmark
+
+`engines.structural.simulation.simulate_cantilever_tip_displacement` runs a linear
+elastic, two-dimensional OpenSeesPy cantilever benchmark. It uses SI units and a
+downward point load; its result is tested against the Euler-Bernoulli cantilever
+tip-deflection equation. This benchmark verifies the solver installation and units.
+It is not a rubble model and must not be used to infer rescue safety or Factor of Safety.
