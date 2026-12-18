@@ -1,7 +1,7 @@
 # PC1_DEVELOPMENT_ROADMAP — Local Integration & Website Completion
 
-**Current State (`integration/pc3-cleanup` @ `f1bfc8f`):**
-Core frontend, FastAPI backend, SQLite persistence, 3D viewer, offline PWA shell, and the initial PC 3 structural engine integration are in place. Remaining work fixes the audit issues uncovered in [PC1_COMPLETE_WEBSITE_AUDIT.md](file:///c:/Users/HP/OneDrive/Desktop/SUB_SURFACE/PC1_COMPLETE_WEBSITE_AUDIT.md) and completes local single-PC stability, testing, and documentation (with **PC 2 Life Detection deferred**).
+**Current State (`integration/pc2-and-pc3`):**
+Core frontend, FastAPI backend, SQLite persistence, Three.js 3D viewer, offline PWA shell, **PC 2 Life Detection Engine** (`life ditection/` on `:8001`), and **PC 3 Structural Intelligence Engine** (`engines/structural/` in `.venv-pc3` on `:8002`) are integrated into the single-PC Rescue OS. Only the final comprehensive **System Testing & QA** milestone and `main` merge remain.
 
 ---
 
@@ -20,7 +20,12 @@ Core frontend, FastAPI backend, SQLite persistence, 3D viewer, offline PWA shell
 - **Tasks:** `UX-01`, `UX-02`, `UX-03`, `UX-04`.
 - **Completion Test:** Switch missions in Planning & 3D views -> state resets cleanly; inspect block in 3D -> shows defects & reason; run live Chrome desktop + `375x812` mobile inspection with 0 console errors.
 
-## Milestone D — Complete Offline & End-to-End Verification *(Milestone 8)*
-- **Objective:** Execute full backend, structural, frontend, Chrome browser, mobile LAN, and Airplane-Mode verification checklists and record honest results.
+## Milestone D — Local PC 2 Life Detection Integration *(Second-to-Last Milestone — Completed)*
+- **Objective:** Merge PC 2 (`origin/lak` -> `life ditection/`) into the PC 1 runtime, auto-manage `:8001` alongside PC 3 `:8002` via `ManagedLocalEngine`, expose `POST /api/detection/analyze` via `pc2_gateway.py`, and enable live/synthetic preset & uploaded recording analysis in `DetectionPage.tsx` and `VictimCloudLayer.tsx` (without fabricating human-confirmed `confidence` or `detected: true`).
+- **Tasks:** `INT-01`, `INT-02`, `INT-03`.
+- **Completion Test:** `tsc --noEmit`, `vite build`, and `py_compile` pass cleanly with PC 2 & PC 3 local managers wired.
+
+## Milestone E — Final Comprehensive Offline, 3-Service E2E & Mobile Testing *(Final Milestone)*
+- **Objective:** Execute full 3-service (PC 1 + PC 2 `:8001` + PC 3 `:8002`) pytest, live E2E persistence, Chrome/mobile responsive, and Airplane-Mode verification checklists, update `reports/INTEGRATION_TEST_REPORT.md`, `reports/OFFLINE_TEST_REPORT.md`, and `reports/EVAL_REPORT.md`, and obtain user approval to merge into `main`.
 - **Tasks:** `QA-01`, `QA-02`, `QA-03`, `QA-04`.
-- **Completion Test:** `reports/INTEGRATION_TEST_REPORT.md` and `reports/OFFLINE_TEST_REPORT.md` completed with observed results; final `main` merge approved by user.
+- **Completion Test:** All backend + PC 2 + PC 3 + 3-server E2E + UI checks pass with observed outputs documented; final `main` merge approved by user.

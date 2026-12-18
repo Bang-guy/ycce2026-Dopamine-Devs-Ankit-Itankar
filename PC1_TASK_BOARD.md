@@ -47,11 +47,21 @@
 
 ---
 
-## 5. Testing, Verification & Merge (Milestone D)
+## 5. PC 2 Life Detection Local Integration (Milestone D)
 
 | ID | Priority | Description | Dependencies | Status | Acceptance Criteria |
 |---|---|---|---|---|---|
-| QA-01 | Critical | Interactive Chrome DevTools audit across all pages, buttons, 3D viewer, and `375x812` mobile viewport (0 console errors) | STAB-01..03, UX-01..02 | Blocked | Live Chrome remote debugging unavailable on host; manual browser verification required via `scripts/start_pc1.ps1` |
-| QA-02 | Critical | Full backend + structural + E2E persistence test suite (including custom uploaded scene & mission reload) | CORE-01, STAB-01 | Completed | `19/19` PC 1 pytest + `24/24` `.venv-pc3` OpenSeesPy tests + live E2E pass |
-| QA-03 | Critical | Offline & Airplane-Mode verification (`reports/OFFLINE_TEST_REPORT.md` + `reports/INTEGRATION_TEST_REPORT.md`) | QA-01, QA-02 | Completed | Zero-CDN audit, single-port PWA serve, and local E2E documented; physical phone test noted as pending manual run |
-| QA-04 | Critical | Final user approval to merge `integration/pc3-cleanup` into `main` (and push) + `reports/EVAL_REPORT.md` | QA-02, QA-03 | Blocked | Explicit user approval obtained |
+| INT-01 | Critical | Merge `origin/lak` (`life ditection/`) cleanly onto `integration/pc2-and-pc3` and verify PC 2 tests (`.\venv`) | BASE-03 | Completed | Merged cleanly; `34/34` PC 2 pytest + evaluation scripts run cleanly in `.\venv` |
+| INT-02 | Critical | Replace `LocalStructuralManager` with parameterized `ManagedLocalEngine` for `:8001` + `:8002`, add `pc2_gateway.py` + `POST /api/detection/analyze`, update `scripts/start_pc1.ps1` | INT-01 | Completed | Both `:8001` & `:8002` auto-managed in `backend/main.py` and probed in `/api/health` |
+| INT-03 | High | Wire `DetectionPage.tsx`, `ConnectionBanner.tsx`, `VictimCloudLayer.tsx`, `api.ts`, and `types.ts` with null-safe confidence & unconfirmed AMBER/BLUE 3D beacons | INT-02 | Completed | `tsc --noEmit` + `vite build` pass with 0 errors |
+
+---
+
+## 6. Final Comprehensive Testing, Verification & Merge (Milestone E — Next & Final)
+
+| ID | Priority | Description | Dependencies | Status | Acceptance Criteria |
+|---|---|---|---|---|---|
+| QA-01 | Critical | Interactive browser/UI verification across all pages, PC 2 & PC 3 workflows, 3D viewer, and `375x812` mobile viewport (0 console errors) | STAB-01..03, UX-01..02, INT-03 | Not Started | All pages & controls verified interactively against live PC 1 + PC 2 + PC 3 servers |
+| QA-02 | Critical | Full backend + PC 2 (`34/34`) + PC 3 (`24/24`) + live 3-service E2E persistence test suite (including signal + rubble uploads & reload) | INT-03 | Not Started | All pytest suites & live `:8000`/`:8001`/`:8002` E2E pass after final integration |
+| QA-03 | Critical | Offline & Airplane-Mode verification (`reports/OFFLINE_TEST_REPORT.md` + `reports/INTEGRATION_TEST_REPORT.md`) | QA-01, QA-02 | Not Started | Zero-CDN check, single-port PWA serve, and local LAN/Airplane-Mode verification documented |
+| QA-04 | Critical | Final user approval to merge `integration/pc2-and-pc3` into `main` (and push) + `reports/EVAL_REPORT.md` | QA-02, QA-03 | Blocked | Explicit user approval obtained |

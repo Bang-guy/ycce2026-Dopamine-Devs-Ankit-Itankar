@@ -97,17 +97,22 @@ async def get_health(
     except Exception:
         db_ok = False
 
-    manager = getattr(request.app.state, "structural_manager", None)
-    startup_error = getattr(manager, "last_error", None)
+    life_manager = getattr(request.app.state, "life_manager", None)
+    life_startup_error = getattr(life_manager, "last_error", None)
+    structural_manager = getattr(request.app.state, "structural_manager", None)
+    structural_startup_error = getattr(structural_manager, "last_error", None)
 
     pc2_health = await _probe_engine(
-        settings.pc2_mode, settings.pc2_base_url, settings.engine_timeout_sec
+        settings.pc2_mode,
+        settings.pc2_base_url,
+        settings.engine_timeout_sec,
+        startup_error=life_startup_error,
     )
     pc3_health = await _probe_engine(
         settings.pc3_mode,
         settings.pc3_base_url,
         settings.engine_timeout_sec,
-        startup_error=startup_error,
+        startup_error=structural_startup_error,
     )
 
     pc2_ok = settings.pc2_mode == "not_integrated" or pc2_health.reachable

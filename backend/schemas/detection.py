@@ -35,7 +35,15 @@ class DetectionAnalyzeRequest(BaseModel):
     mission_id: str = Field(..., min_length=1, max_length=64)
     recording_ref: Optional[str] = Field(
         default=None,
-        description="Reference to uploaded CSV/WAV recording or test case ID",
+        description="Reference to uploaded CSV/WAV path or synthetic preset ('preset:tdoa_impulse', etc.)",
+    )
+    artifact_id: Optional[int] = Field(
+        default=None,
+        description="Optional uploaded SQLite artifact ID for persisted signal recordings",
+    )
+    channels: Optional[list[list[float]]] = Field(
+        default=None,
+        description="Optional raw 2D waveform array (samples x channels)",
     )
     sampling_rate_hz: float = Field(default=1000.0, gt=0)
     propagation_velocity_mps: float = Field(default=1800.0, gt=0)
@@ -47,6 +55,8 @@ class DetectionAnalyzeRequest(BaseModel):
         default=None,
         description="Optional known source coordinates for evaluation",
     )
+    bandpass_hz: Optional[list[float]] = None
+    synchronization: Optional[dict[str, Any]] = None
     synthetic_data: bool = True
 
 

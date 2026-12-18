@@ -100,6 +100,23 @@ export interface MissionListResponse {
   missions: MissionResponse[];
 }
 
+export interface SensorPosition {
+  sensor_id: string;
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface DetectionAnalyzeRequest {
+  mission_id: string;
+  recording_ref?: string;
+  artifact_id?: number | null;
+  sampling_rate_hz?: number;
+  propagation_velocity_mps?: number;
+  sensors?: SensorPosition[];
+  synthetic_data?: boolean;
+}
+
 export interface DetectionResultResponse {
   mission_id: string;
   timestamp: string;
@@ -109,7 +126,7 @@ export interface DetectionResultResponse {
   detected: boolean;
   coordinates: Point3D | null;
   uncertainty_radius_m: number | null;
-  confidence: number;
+  confidence: number | null;
   localization_error_m: number | null;
   signal_type: SignalType;
   decoy_rejected: boolean;

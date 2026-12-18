@@ -34,7 +34,10 @@
 
 ---
 
-## 2. Proposed Contract: PC 1 <-> PC 2 (Life Detection Engine)
+## 2. Contract: PC 1 <-> PC 2 (Life Detection Engine — Integrated on `:8001` via `PC2Gateway`)
+
+> **Implemented Schema Note (`origin/lak` -> `life ditection/service.py`):**  
+> PC 2 accepts `POST /analyze` with `channels` (2D waveform samples), `recording_ref`, `sampling_rate_hz`, `propagation_velocity_mps`, `sensors`, `bandpass_hz`, `synchronization`, and optional `ground_truth`. PC 2 currently omits a calibrated human classifier and returns `"detected": false` and `"confidence": null`, while emitting localized `"coordinates"`, `"uncertainty_radius_m"`, `"signal_type"`, `"decoy_rejected"`, and `"localization_error_m"`. PC 1's `PC2Gateway` preserves `"confidence": null` honestly and maps `signal_type` into PC 1's `SignalType` enum.
 
 ### 2.1 Health Check — `GET http://<PC2_IP>:8001/health` *(Proposed)*
 ```json

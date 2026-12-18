@@ -55,6 +55,7 @@ export function App() {
   const [shoring, setShoring] = useState<ShoringResponse | null>(null);
   const [routes, setRoutes] = useState<RoutePlanResponse | null>(null);
   const [artifacts, setArtifacts] = useState<UploadedArtifactResponse[]>([]);
+  const [detectionError, setDetectionError] = useState<string | null>(null);
   const [routeError, setRouteError] = useState<string | null>(null);
   const [structureError, setStructureError] = useState<string | null>(null);
   const [solverSettings, setSolverSettings] = useState<SolverSettings>(
@@ -118,6 +119,7 @@ export function App() {
       setShoring(sh);
       setRoutes(rts);
       setArtifacts(arts.artifacts);
+      setDetectionError(null);
       setRouteError(null);
     } catch {
       // Errors on individual polling handled via health banner
@@ -208,6 +210,30 @@ export function App() {
     } catch (err) {
       setMissionError(
         err instanceof ApiError ? err.message : "Failed to register LAN device."
+      );
+    }
+  };
+
+  const handleRunDetectionAnalysis = async (
+    recordingRef: string,
+    artifactId?: number
+  ) => {
+    if (!selectedMissionId) return;
+    setDetectionError(null);
+    try {
+      const res = await rescueApi.analyzeDetection({
+        mission_id: selectedMissionId,
+        recording_ref: recordingRef,
+        artifact_id: artifactId ?? null,
+        synthetic_data: true,
+      });
+      setDetection(res);
+      await refreshSystem();
+    } catch (err) {
+      setDetectionError(
+        err instanceof ApiError
+          ? err.message
+          : "Local Life Detection Engine unavailable."
       );
     }
   };
@@ -327,7 +353,12 @@ export function App() {
         <DetectionPage
           mission={selectedMission}
           detection={detection}
+          structure={structure}
+          shoring={shoring}
+          routes={routes}
           artifacts={artifacts}
+          detectionError={detectionError}
+          onRunDetectionAnalysis={handleRunDetectionAnalysis}
           onRefreshArtifacts={() => loadMissionData(selectedMission)}
         />
       )}

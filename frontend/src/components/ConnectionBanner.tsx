@@ -73,9 +73,13 @@ export function ConnectionBanner({
                     ? "NOT INTEGRATED"
                     : pc2?.mode === "mock"
                       ? "STANDBY (NO LIVE PC2)"
-                      : pc2?.reachable
-                        ? "CONNECTED"
-                        : "OFFLINE"
+                      : pc2?.mode === "local"
+                        ? pc2.reachable
+                          ? "LOCAL (:8001)"
+                          : "LOCAL OFFLINE"
+                        : pc2?.reachable
+                          ? "CONNECTED"
+                          : "OFFLINE"
                 }
               />
             </div>

@@ -29,11 +29,13 @@ class Settings:
     db_path: Path = DB_PATH
     upload_dir: Path = UPLOAD_DIR
 
-    # PC 2 Life Detection integration mode: "not_integrated" | "mock" | "remote"
-    pc2_mode: str = os.getenv("PC2_MODE", "not_integrated").lower()
+    # PC 2 Life Detection integration mode: "local" | "remote" | "mock" | "not_integrated"
+    pc2_mode: str = os.getenv("PC2_MODE", "local").lower()
     pc2_base_url: str = os.getenv("PC2_BASE_URL", "http://127.0.0.1:8001").rstrip("/")
+    pc2_auto_start: bool = os.getenv("PC2_AUTO_START", "true").lower() in ("1", "true", "yes")
+    life_python: Path = Path(os.getenv("SUBSURFACE_LIFE_PYTHON", str(sys.executable)))
 
-    # PC 3 Structural Engine mode: "local" (managed on 127.0.0.1:8002) | "remote" | "mock"
+    # PC 3 Structural Engine mode: "local" | "remote" | "mock"
     pc3_mode: str = os.getenv("PC3_MODE", "local").lower()
     pc3_base_url: str = os.getenv("PC3_BASE_URL", "http://127.0.0.1:8002").rstrip("/")
     pc3_auto_start: bool = os.getenv("PC3_AUTO_START", "true").lower() in ("1", "true", "yes")

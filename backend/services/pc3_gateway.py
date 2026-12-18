@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from backend.config import Settings
 from backend.database.models import StructuralResultORM, UploadedArtifactORM
 from backend.schemas.common import Dimensions3D, Point3D, SourceMode
+from backend.services.engine_http import request_engine_json
 from backend.schemas.structural import (
     BlockClassification,
     DefectInfo,
@@ -153,53 +154,14 @@ class PC3Gateway:
         path: str,
         json_body: Optional[dict[str, Any]] = None,
     ) -> Any:
-        try:
-            resp = await client.request(method, path, json=json_body)
-        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=(
-                    f"PC 3 Structural Engine unreachable at {self.settings.pc3_base_url}: "
-                    f"{type(exc).__name__}"
-                ),
-            ) from exc
-        except httpx.TimeoutException as exc:
-            raise HTTPException(
-                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
-                detail=f"PC 3 Structural Engine timed out at {self.settings.pc3_base_url}{path}.",
-            ) from exc
-        except httpx.RequestError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=(
-                    f"PC 3 Structural Engine unreachable at {self.settings.pc3_base_url}: "
-                    f"{type(exc).__name__}"
-                ),
-            ) from exc
-
-        if resp.status_code == 404:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"PC 3 resource not found at {path}.",
-            )
-        if resp.status_code == 422:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=f"PC 3 rejected structural request: {resp.text}",
-            )
-        if resp.status_code >= 400:
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=f"PC 3 Structural Engine returned HTTP {resp.status_code}.",
-            )
-
-        try:
-            return resp.json()
-        except ValueError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="PC 3 Structural Engine returned invalid JSON.",
-            ) from exc
+        return await request_engine_json(
+            client=client,
+            engine_label="PC 3 Structural Engine",
+            base_url=self.settings.pc3_base_url,
+            method=method,
+            path=path,
+            json_body=json_body,
+        )
 
     async def analyze_structure(
         self,

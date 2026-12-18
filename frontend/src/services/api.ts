@@ -1,6 +1,7 @@
 import type {
   ArtifactType,
   AssistantQueryResponse,
+  DetectionAnalyzeRequest,
   DetectionResultResponse,
   DeviceRegistration,
   DeviceResponse,
@@ -127,6 +128,12 @@ export const rescueApi = {
     getOptional<DetectionResultResponse>(
       `/api/detection/results?mission_id=${encodeURIComponent(missionId)}`
     ),
+
+  analyzeDetection: (payload: DetectionAnalyzeRequest) =>
+    requestJson<DetectionResultResponse>("/api/detection/analyze", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 
   getStructureResults: (missionId: string) =>
     getOptional<StructureAnalysisResponse>(
