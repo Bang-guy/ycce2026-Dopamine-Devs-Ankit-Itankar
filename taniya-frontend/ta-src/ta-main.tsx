@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import './taniya-index.css'
-import App from './taniya-App.tsx'
+import './ta-index.css'
+import App from './ta-App.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

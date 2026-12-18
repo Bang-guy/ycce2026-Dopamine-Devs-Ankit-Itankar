@@ -2,7 +2,7 @@ import type {
   BlockRemovalAnalysisRequest,
   BlockRemovalAnalysisResponse,
   RubbleScene,
-} from '../taniya-types'
+} from '../ta-types'
 
 function errorDetail(body: unknown, status: number): string {
   if (typeof body !== 'object' || body === null || !('detail' in body)) {

@@ -344,15 +344,16 @@ Heavy computations are performed by the local server rather than resource-constr
 SUB-SURFACE/
 │
 ├── taniya-frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── pages/
-│   │   ├── dashboard/
-│   │   ├── 3d-viewer/
-│   │   ├── mobile/
-│   │   └── services/
-│   ├── public/
-│   └── package.json
+│   ├── ta-src/
+│   │   ├── ta-assets/
+│   │   ├── ta-components/
+│   │   └── ta-services/
+│   ├── ta-public/
+│   ├── ta-index.html
+│   ├── ta-vite.config.ts
+│   ├── ta-tsconfig.json
+│   ├── package.json
+│   └── ta-package-lock.json
 │
 ├── backend/
 │   ├── main.py

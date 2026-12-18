@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import type { BlockRemovalOutcome, RubbleScene } from '../taniya-types'
+import type { BlockRemovalOutcome, RubbleScene } from '../ta-types'
 
 interface RubbleViewerProps {
   scene: RubbleScene
