@@ -19,10 +19,10 @@ export function buildVictimCloudGroup(
   }
 
   const pos = toThreeVector(detection.coordinates);
-  const confirmed = detection.detected;
-  const primaryColor = confirmed ? 0x38bdf8 : 0xf59e0b;
-  const emissiveColor = confirmed ? 0x0284c7 : 0xb45309;
-  const wireColor = confirmed ? 0x7dd3fc : 0xfcd34d;
+  const highlightBlue = detection.detected || detection.survey_status === "POTENTIAL_DETECTION";
+  const primaryColor = highlightBlue ? 0x38bdf8 : 0xf59e0b;
+  const emissiveColor = highlightBlue ? 0x0284c7 : 0xb45309;
+  const wireColor = highlightBlue ? 0x7dd3fc : 0xfcd34d;
 
   // Inner localization coordinate beacon
   const markerGeo = new THREE.SphereGeometry(0.18, 20, 20);
@@ -35,9 +35,14 @@ export function buildVictimCloudGroup(
   marker.position.copy(pos);
   group.add(marker);
 
-  // Translucent localization uncertainty cloud
-  const radius = Math.max(0.25, detection.uncertainty_radius_m ?? 0.5);
-  const cloudGeo = new THREE.SphereGeometry(radius, 24, 24);
+  // Translucent 3D localization uncertainty ellipsoid (X=x, Y=z elevation, Z=y depth)
+  const fallbackR = Math.max(0.25, detection.uncertainty_radius_m ?? 0.5);
+  const ell = detection.uncertainty_ellipsoid_m;
+  const rx = Math.max(0.25, ell?.x ?? fallbackR);
+  const ry = Math.max(0.25, ell?.y ?? fallbackR);
+  const rz = Math.max(0.25, ell?.z ?? fallbackR);
+
+  const cloudGeo = new THREE.SphereGeometry(1, 24, 24);
   const cloudMat = new THREE.MeshBasicMaterial({
     color: primaryColor,
     transparent: true,
@@ -46,6 +51,7 @@ export function buildVictimCloudGroup(
   });
   const cloud = new THREE.Mesh(cloudGeo, cloudMat);
   cloud.position.copy(pos);
+  cloud.scale.set(rx, rz, ry);
   group.add(cloud);
 
   const wireGeo = new THREE.WireframeGeometry(cloudGeo);
@@ -56,6 +62,7 @@ export function buildVictimCloudGroup(
   });
   const wire = new THREE.LineSegments(wireGeo, wireMat);
   wire.position.copy(pos);
+  wire.scale.set(rx, rz, ry);
   group.add(wire);
 
   return group;

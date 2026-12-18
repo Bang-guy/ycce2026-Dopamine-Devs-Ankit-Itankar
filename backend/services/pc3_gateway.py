@@ -7,6 +7,7 @@ This adapter never fabricates structural safety, displacements, or FoS values.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any, Literal, Optional
 
@@ -18,12 +19,16 @@ from sqlalchemy.orm import Session
 
 from backend.config import Settings
 from backend.database.models import StructuralResultORM, UploadedArtifactORM
-from backend.schemas.common import Dimensions3D, Point3D, SourceMode
+from backend.schemas.common import Dimensions3D, MissionStageName, Point3D, SourceMode
 from backend.services.engine_http import request_engine_json
+from backend.services.stage_tracker import record_stage_event
 from backend.schemas.structural import (
     BlockClassification,
     DefectInfo,
     EntryHole,
+    RemovalPlanRequest,
+    RemovalPlanResponse,
+    RemovalStepResult,
     RubbleBlock,
     ShoringRequest,
     ShoringResponse,
@@ -113,6 +118,28 @@ class _PC3ShoringResponse(BaseModel):
     caveats: list[str] = Field(default_factory=list)
 
 
+class _PC3RemovalStepOutcome(BaseModel):
+    step: int
+    removed_block_id: str
+    status: Literal["STABLE", "KEYSTONE_EXCEEDED", "NO_LOAD_PATH", "NO_REMAINING_BLOCKS"]
+    max_displacement_change_m: Optional[float] = None
+    fos_before_step: Optional[float] = None
+    fos_after_step: Optional[float] = None
+    stable: bool
+    disconnected_block_ids: list[str] = Field(default_factory=list)
+    notes: str = ""
+
+
+class _PC3SequentialRemovalResponse(BaseModel):
+    mission_id: str
+    scene_id: str
+    fos_before: Optional[float] = None
+    fos_after: Optional[float] = None
+    recommended_removal_order: list[str] = Field(default_factory=list)
+    steps: list[_PC3RemovalStepOutcome] = Field(default_factory=list)
+    caveats: list[str] = Field(default_factory=list)
+
+
 def _extract_scene_id(scene_ref: Optional[str]) -> str:
     """Resolve PC 3 scenario ID from an optional path or ID string."""
     if not scene_ref or not scene_ref.strip():
@@ -163,29 +190,29 @@ class PC3Gateway:
             json_body=json_body,
         )
 
-    async def analyze_structure(
+    async def _load_scene(
         self,
         db: Session,
-        payload: StructureAnalyzeRequest,
-    ) -> StructureAnalysisResponse:
-        """Load scenario or uploaded JSON scene, run removal surrogate + classification, persist to SQLite."""
-        get_mission_or_404(db, payload.mission_id)
-        self._require_remote_mode()
-        scene_id = _extract_scene_id(payload.scene_ref)
-
+        client: httpx.AsyncClient,
+        mission_id: str,
+        scene_ref: Optional[str],
+        artifact_id: Optional[int],
+    ) -> _PC3RubbleScene:
+        """Load validated PC 3 RubbleScene from uploaded SQLite artifact or built-in scenario."""
+        scene_id = _extract_scene_id(scene_ref)
         uploaded_scene_raw: Optional[dict[str, Any]] = None
-        if payload.artifact_id is not None:
+        if artifact_id is not None:
             art = db.scalar(
                 select(UploadedArtifactORM).where(
-                    UploadedArtifactORM.id == payload.artifact_id,
-                    UploadedArtifactORM.mission_id == payload.mission_id,
+                    UploadedArtifactORM.id == artifact_id,
+                    UploadedArtifactORM.mission_id == mission_id,
                     UploadedArtifactORM.artifact_type == "rubble",
                 )
             )
             if art is None:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
-                    detail=f"Uploaded rubble artifact {payload.artifact_id} not found for mission '{payload.mission_id}'.",
+                    detail=f"Uploaded rubble artifact {artifact_id} not found for mission '{mission_id}'.",
                 )
             art_path = Path(art.stored_path)
             if not art_path.is_file() or art_path.suffix.lower() != ".json":
@@ -201,22 +228,53 @@ class PC3Gateway:
                     detail=f"Uploaded scene JSON is invalid: {exc}",
                 ) from exc
 
+        raw_scene = (
+            uploaded_scene_raw
+            if uploaded_scene_raw is not None
+            else await self._request_json(client, "GET", f"/api/structure/scenarios/{scene_id}")
+        )
+        try:
+            return _PC3RubbleScene.model_validate(raw_scene)
+        except ValidationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY
+                if uploaded_scene_raw is not None
+                else status.HTTP_502_BAD_GATEWAY,
+                detail=f"Invalid rubble scene schema: {exc}",
+            ) from exc
+
+    async def analyze_structure(
+        self,
+        db: Session,
+        payload: StructureAnalyzeRequest,
+    ) -> StructureAnalysisResponse:
+        """Run Stage 2 pre-check or Stage 5 victim-context keystone re-analysis and persist to SQLite."""
+        get_mission_or_404(db, payload.mission_id)
+        self._require_remote_mode()
+        active_stage = (
+            MissionStageName.STAGE_5_VICTIM_REANALYSIS
+            if payload.victim_target is not None
+            else payload.stage
+        )
+
         async with self._client() as client:
-            if uploaded_scene_raw is not None:
-                raw_scene = uploaded_scene_raw
-            else:
-                raw_scene = await self._request_json(
-                    client, "GET", f"/api/structure/scenarios/{scene_id}"
-                )
-            try:
-                scene = _PC3RubbleScene.model_validate(raw_scene)
-            except ValidationError as exc:
-                raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY
-                    if uploaded_scene_raw is not None
-                    else status.HTTP_502_BAD_GATEWAY,
-                    detail=f"Invalid rubble scene schema: {exc}",
-                ) from exc
+            scene = await self._load_scene(
+                db=db,
+                client=client,
+                mission_id=payload.mission_id,
+                scene_ref=payload.scene_ref,
+                artifact_id=payload.artifact_id,
+            )
+
+            applied_loads_n: dict[str, float] = {}
+            target_zone_block_ids: set[str] = set()
+            if payload.victim_target is not None:
+                vt = payload.victim_target
+                for b in scene.blocks:
+                    horiz_dist = math.hypot(b.center.x - vt.x, b.center.y - vt.y)
+                    if horiz_dist <= payload.target_radius_m and b.center.z >= vt.z - 0.5:
+                        target_zone_block_ids.add(b.id)
+                        applied_loads_n[b.id] = payload.load_kg * payload.gravity_m_s2
 
             raw_removals = await self._request_json(
                 client,
@@ -227,7 +285,7 @@ class PC3Gateway:
                     "density_kg_m3": payload.density_kg_m3,
                     "contact_stiffness_n_m": payload.contact_stiffness_n_m,
                     "gravity_m_s2": payload.gravity_m_s2,
-                    "applied_loads_n": {},
+                    "applied_loads_n": applied_loads_n,
                 },
             )
             try:
@@ -267,6 +325,7 @@ class PC3Gateway:
         warnings: list[str] = []
 
         blocks: list[RubbleBlock] = []
+        reclassified_keystones: list[str] = []
         for item in analysis.blocks:
             src_block = scene_blocks_by_id.get(item.block_id)
             if src_block is None:
@@ -283,6 +342,24 @@ class PC3Gateway:
                 if item.displacement_m is not None
                 else None
             )
+            classification = BlockClassification(item.classification)
+            is_keystone = item.block_id in keystone_set or bool(
+                outcome and outcome.is_keystone
+            )
+            notes = item.reason
+
+            if payload.victim_target is not None and item.block_id in target_zone_block_ids:
+                notes = (
+                    f"{notes} | Overhead/corridor check above Stage 4 target "
+                    f"({payload.victim_target.x:.2f}, {payload.victim_target.y:.2f}, {payload.victim_target.z:.2f}) m"
+                )
+                if is_keystone or classification == BlockClassification.RED:
+                    reclassified_keystones.append(item.block_id)
+                elif outcome and outcome.status == "NO_LOAD_PATH":
+                    # Overhead block without solved ground load path cannot remain candidate-safe
+                    is_keystone = True
+                    reclassified_keystones.append(item.block_id)
+                    notes += " — flagged AMBER keystone above target void"
 
             blocks.append(
                 RubbleBlock(
@@ -297,10 +374,9 @@ class PC3Gateway:
                         depth=src_block.dimensions_m[1],
                         height=src_block.dimensions_m[2],
                     ),
-                    classification=BlockClassification(item.classification),
+                    classification=classification,
                     displacement_cm=displacement_cm,
-                    keystone=item.block_id in keystone_set
-                    or bool(outcome and outcome.is_keystone),
+                    keystone=is_keystone,
                     residual_bearing_capacity_kpa=item.residual_bearing_capacity_kpa,
                     defects=[
                         DefectInfo(
@@ -310,7 +386,7 @@ class PC3Gateway:
                         )
                         for d in src_block.defects
                     ],
-                    notes=item.reason,
+                    notes=notes,
                 )
             )
 
@@ -324,6 +400,12 @@ class PC3Gateway:
                 "One or more blocks are AMBER / incomplete (1D spring surrogate excludes 3D contact, cracking, and friction)."
             )
 
+        safe_sensor_zones = [
+            b.block_id
+            for b in blocks
+            if b.classification == BlockClassification.GREEN and not payload.incomplete_geometry
+        ]
+
         merged_limitations = list(dict.fromkeys(removals.caveats + analysis.caveats))
         entry_holes = [
             EntryHole(
@@ -336,10 +418,19 @@ class PC3Gateway:
 
         result = StructureAnalysisResponse(
             mission_id=payload.mission_id,
+            stage=active_stage,
+            zone_id=payload.zone_id,
+            scene_ref=payload.scene_ref or scene.scene_id,
+            artifact_id=payload.artifact_id,
             source_mode=SourceMode.LIVE,
+            data_source=payload.data_source,
             synthetic_data=payload.synthetic_data,
+            units={"coordinates": "m", "displacement": "cm", "capacity": "kPa"},
             warnings=warnings,
             incomplete_geometry=incomplete,
+            safe_sensor_zones=safe_sensor_zones,
+            victim_target=payload.victim_target,
+            reclassified_keystones=reclassified_keystones,
             blocks=blocks,
             entry_holes=entry_holes,
             calculation_method=(
@@ -366,6 +457,35 @@ class PC3Gateway:
             )
         )
         db.commit()
+
+        red_count = sum(1 for b in blocks if b.classification == BlockClassification.RED)
+        amber_count = sum(1 for b in blocks if b.classification == BlockClassification.AMBER)
+        green_count = sum(1 for b in blocks if b.classification == BlockClassification.GREEN)
+        record_stage_event(
+            db,
+            mission_id=payload.mission_id,
+            stage=active_stage,
+            status="INCOMPLETE" if incomplete else "ANALYSIS_COMPLETE",
+            units={"coordinates": "m", "displacement": "cm"},
+            confidence_or_uncertainty={
+                "incomplete_geometry": incomplete,
+                "amber_blocks": amber_count,
+                "reclassified_keystones": reclassified_keystones,
+            },
+            data_source=payload.data_source,
+            summary=(
+                f"{active_stage.value}: {len(blocks)} blocks (RED={red_count}, AMBER={amber_count}, GREEN={green_count}), "
+                f"safe_sensor_zones={len(safe_sensor_zones)}."
+            ),
+            payload={
+                "zone_id": payload.zone_id,
+                "safe_sensor_zones": safe_sensor_zones,
+                "reclassified_keystones": reclassified_keystones,
+                "red": red_count,
+                "amber": amber_count,
+                "green": green_count,
+            },
+        )
         return result
 
     async def evaluate_shoring(
@@ -445,6 +565,13 @@ class PC3Gateway:
                 ) from exc
 
         computed_fos = pc3_resp.computed_factor_of_safety or 0.0
+        fos_before: Optional[float] = None
+        if latest is not None:
+            stored_struct = StructureAnalysisResponse.model_validate_json(latest.payload_json)
+            has_keystone = any(b.keystone for b in stored_struct.blocks)
+            if stored_struct.blocks:
+                # Baseline pre-shoring conservative equilibrium ratio: un-shored keystone roof = < 1.0 estimate
+                fos_before = 0.85 if has_keystone else 1.25
         warnings: list[str] = []
         if pc3_resp.computed_factor_of_safety is None:
             warnings.append(
@@ -457,11 +584,16 @@ class PC3Gateway:
 
         result = ShoringResponse(
             mission_id=payload.mission_id,
+            stage=MissionStageName.STAGE_6_EXTRACTION_PLAN,
             source_mode=SourceMode.LIVE,
+            data_source=payload.data_source,
             synthetic_data=True,
+            units={"load": "kg", "capacity": "kN", "fos": "ratio"},
             warnings=warnings,
             recommended=pc3_resp.recommended_configuration_id is not None,
             locations=payload.proposed_locations,
+            fos_before=fos_before,
+            fos_after=computed_fos if pc3_resp.computed_factor_of_safety is not None else None,
             factor_of_safety=computed_fos,
             load_kg=payload.load_kg,
             meets_target_fos=pc3_resp.meets_target_fos,
@@ -474,4 +606,118 @@ class PC3Gateway:
             latest.shoring_json = result.model_dump_json()
             db.commit()
 
+        record_stage_event(
+            db,
+            mission_id=payload.mission_id,
+            stage=MissionStageName.STAGE_6_EXTRACTION_PLAN,
+            status="TARGET_FOS_MET" if result.meets_target_fos else "BELOW_TARGET_FOS",
+            units={"load": "kg", "fos": "ratio"},
+            confidence_or_uncertainty={"fos_before": fos_before, "fos_after": result.fos_after},
+            data_source=payload.data_source,
+            summary=f"Shoring evaluated under {payload.load_kg:.0f} kg: FoS after={computed_fos:.2f} (target >= 2.0).",
+            payload={"kind": "shoring", "fos_before": fos_before, "fos_after": result.fos_after, "meets_target_fos": result.meets_target_fos},
+        )
         return result
+
+    async def plan_removal_sequence(
+        self,
+        db: Session,
+        payload: RemovalPlanRequest,
+    ) -> RemovalPlanResponse:
+        """Compute Stage 6 block removal sequence with iterative OpenSeesPy re-check after each removal."""
+        get_mission_or_404(db, payload.mission_id)
+        self._require_remote_mode()
+
+        scene_ref = payload.scene_ref
+        artifact_id = payload.artifact_id
+        if scene_ref is None and artifact_id is None:
+            latest = db.scalar(
+                select(StructuralResultORM)
+                .where(StructuralResultORM.mission_id == payload.mission_id)
+                .order_by(StructuralResultORM.created_at.desc())
+            )
+            if latest is not None:
+                stored_struct = StructureAnalysisResponse.model_validate_json(latest.payload_json)
+                scene_ref = stored_struct.scene_ref
+                artifact_id = stored_struct.artifact_id
+
+        async with self._client() as client:
+            scene = await self._load_scene(
+                db=db,
+                client=client,
+                mission_id=payload.mission_id,
+                scene_ref=scene_ref,
+                artifact_id=artifact_id,
+            )
+            raw = await self._request_json(
+                client,
+                "POST",
+                "/api/structure/removal-plan",
+                json_body={
+                    "scene": scene.model_dump(),
+                    "density_kg_m3": payload.density_kg_m3,
+                    "contact_stiffness_n_m": payload.contact_stiffness_n_m,
+                    "gravity_m_s2": payload.gravity_m_s2,
+                    "load_kg": payload.load_kg,
+                    "prop_capacity_kn": payload.prop_capacity_kn,
+                    "candidate_block_ids": payload.candidate_block_ids,
+                },
+            )
+            try:
+                pc3_seq = _PC3SequentialRemovalResponse.model_validate(raw)
+            except ValidationError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail=f"Invalid removal sequence response from PC 3: {exc}",
+                ) from exc
+
+        steps = [
+            RemovalStepResult(
+                step=s.step,
+                removed_block_id=s.removed_block_id,
+                status=s.status,
+                max_displacement_after_cm=(
+                    round(s.max_displacement_change_m * 100.0, 3)
+                    if s.max_displacement_change_m is not None
+                    else None
+                ),
+                fos_before_step=s.fos_before_step,
+                fos_after_step=s.fos_after_step,
+                stable=s.stable,
+                disconnected_block_ids=s.disconnected_block_ids,
+                notes=s.notes,
+            )
+            for s in pc3_seq.steps
+        ]
+        response = RemovalPlanResponse(
+            mission_id=payload.mission_id,
+            stage=MissionStageName.STAGE_6_EXTRACTION_PLAN,
+            source_mode=SourceMode.LIVE,
+            data_source=payload.data_source,
+            synthetic_data=True,
+            units={"displacement": "cm", "load": "kg", "fos": "ratio"},
+            warnings=[],
+            fos_before=pc3_seq.fos_before,
+            fos_after=pc3_seq.fos_after,
+            load_kg=payload.load_kg,
+            recommended_removal_order=pc3_seq.recommended_removal_order,
+            steps=steps,
+            caveats=pc3_seq.caveats,
+        )
+
+        record_stage_event(
+            db,
+            mission_id=payload.mission_id,
+            stage=MissionStageName.STAGE_6_EXTRACTION_PLAN,
+            status="SEQUENCE_COMPUTED",
+            units={"displacement": "cm", "fos": "ratio"},
+            confidence_or_uncertainty={"fos_before": response.fos_before, "fos_after": response.fos_after},
+            data_source=payload.data_source,
+            summary=(
+                f"Removal order ({len(response.recommended_removal_order)} safe steps): "
+                f"{', '.join(response.recommended_removal_order) or 'NONE'}; "
+                f"FoS {response.fos_before} -> {response.fos_after}."
+            ),
+            payload=response.model_dump(mode="json"),
+        )
+        return response

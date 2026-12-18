@@ -19,9 +19,11 @@ from backend.routes.dashboard_data import router as dashboard_data_router
 from backend.routes.detection import router as detection_router
 from backend.routes.health import router as health_router
 from backend.routes.missions import router as missions_router
+from backend.routes.outcomes import router as outcomes_router
 from backend.routes.routing import router as routing_router
 from backend.routes.structural import router as structural_router
 from backend.routes.sync import router as sync_router
+from backend.routes.triage import router as triage_router
 from backend.routes.uploads import router as uploads_router
 from backend.services.local_engine_manager import ManagedLocalEngine
 
@@ -119,8 +121,10 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     app.include_router(assistant_router, prefix="/api")
     app.include_router(dashboard_data_router, prefix="/api")
     app.include_router(detection_router, prefix="/api")
+    app.include_router(outcomes_router, prefix="/api")
     app.include_router(structural_router, prefix="/api")
     app.include_router(sync_router, prefix="/api")
+    app.include_router(triage_router, prefix="/api")
     app.include_router(uploads_router, prefix="/api")
 
     # Serve built PWA frontend from PC 1 (:8000) when available for single-port offline LAN access

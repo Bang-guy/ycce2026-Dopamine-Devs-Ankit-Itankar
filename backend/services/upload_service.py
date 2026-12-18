@@ -19,6 +19,7 @@ from backend.services.mission_service import get_mission_or_404
 ALLOWED_EXTENSIONS: dict[ArtifactType, set[str]] = {
     ArtifactType.SIGNAL: {".csv", ".wav", ".json"},
     ArtifactType.RUBBLE: {".json", ".obj", ".ply", ".stl", ".glb"},
+    ArtifactType.SITEMAP: {".png", ".jpg", ".jpeg", ".webp", ".json", ".geojson"},
 }
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB guard for 8-16 GB RAM laptops
 

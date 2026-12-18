@@ -8,6 +8,7 @@ import type {
   BlockClassification,
   DetectionResultResponse,
   MissionResponse,
+  Point3D,
   RoutePlanResponse,
   ShoringResponse,
   SolverSettings,
@@ -24,7 +25,12 @@ interface StructuralPageProps {
   artifacts: UploadedArtifactResponse[];
   solverSettings: SolverSettings;
   structureError: string | null;
-  onRunStructureAnalysis: (sceneId: string, artifactId?: number) => Promise<void>;
+  onRunStructureAnalysis: (
+    sceneId: string,
+    artifactId?: number,
+    victimTarget?: Point3D | null,
+    zoneId?: string
+  ) => Promise<void>;
   onEvaluateShoring: (blockId: string, capacityKn: number) => Promise<void>;
   onRefreshArtifacts: () => Promise<void>;
 }
@@ -60,28 +66,37 @@ export function StructuralPage({
     (a) => a.artifact_type === "rubble" && a.filename.toLowerCase().endsWith(".json")
   );
 
-  const handleAnalyze = () => {
+  const handleAnalyze = (useVictimTarget = false) => {
     setAnalyzing(true);
+    const target = useVictimTarget ? detection?.coordinates ?? null : null;
     if (selectedSource.startsWith("artifact:")) {
       const artifactId = Number(selectedSource.replace("artifact:", ""));
       const art = jsonRubbleArtifacts.find((a) => a.id === artifactId);
-      void onRunStructureAnalysis(art?.filename ?? "custom_scene", artifactId).finally(() =>
-        setAnalyzing(false)
-      );
+      void onRunStructureAnalysis(
+        art?.filename ?? "custom_scene",
+        artifactId,
+        target,
+        detection?.zone_id ?? "ZONE_A"
+      ).finally(() => setAnalyzing(false));
       return;
     }
     const sceneId = selectedSource.replace("builtin:", "") || "synthetic_rubble_01";
-    void onRunStructureAnalysis(sceneId).finally(() => setAnalyzing(false));
+    void onRunStructureAnalysis(
+      sceneId,
+      undefined,
+      target,
+      detection?.zone_id ?? "ZONE_A"
+    ).finally(() => setAnalyzing(false));
   };
 
   const triggerCard = (
     <section className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 className="text-sm font-semibold text-slate-100">
-          Local Structural Intelligence Engine (:8002)
+          Stages 2 & 5: Structural Pre-Check & Victim Re-Analysis (:8002)
         </h2>
         <p className="text-xs text-slate-400">
-          Select built-in synthetic scenario or an uploaded <code>.json</code> rubble scene (density {solverSettings.density_kg_m3} kg/m³, k={(solverSettings.contact_stiffness_n_m / 1e6).toFixed(2)} MN/m).
+          Stage 2 classifies safe sensor zones (missing data stays <strong>AMBER</strong>); Stage 5 re-evaluates overhead keystones with Stage 4 coordinates.
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -102,11 +117,21 @@ export function StructuralPage({
         <button
           type="button"
           disabled={analyzing}
-          onClick={handleAnalyze}
+          onClick={() => handleAnalyze(false)}
           className="rounded bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
         >
-          {analyzing ? "Analyzing..." : "Run Structural Analysis"}
+          {analyzing ? "Analyzing..." : "Stage 2: Pre-Check"}
         </button>
+        {detection?.coordinates && (
+          <button
+            type="button"
+            disabled={analyzing}
+            onClick={() => handleAnalyze(true)}
+            className="rounded border border-amber-500/60 bg-amber-950/60 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-900/60 disabled:opacity-50"
+          >
+            Stage 5: Re-analyze With Victim Target
+          </button>
+        )}
       </div>
     </section>
   );
@@ -204,6 +229,24 @@ export function StructuralPage({
               <StatusBadge tone="AMBER" label={`AMBER: ${amberCount}`} />
               <StatusBadge tone="GREEN" label={`GREEN: ${greenCount}`} />
             </div>
+          </div>
+
+          <div className="flex flex-wrap gap-3 rounded border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs text-slate-300">
+            <span>
+              <strong>Safe Sensor Ground (Stage 2 GREEN):</strong>{" "}
+              {structure.safe_sensor_zones && structure.safe_sensor_zones.length > 0
+                ? structure.safe_sensor_zones.join(", ")
+                : "None verified"}
+            </span>
+            {structure.victim_target && (
+              <span className="text-amber-300">
+                <strong>Stage 5 Target Context:</strong> ({structure.victim_target.x.toFixed(2)},{" "}
+                {structure.victim_target.y.toFixed(2)}, {structure.victim_target.z.toFixed(2)}) m | Overhead Keystones:{" "}
+                {structure.reclassified_keystones && structure.reclassified_keystones.length > 0
+                  ? structure.reclassified_keystones.join(", ")
+                  : "None added"}
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-2">

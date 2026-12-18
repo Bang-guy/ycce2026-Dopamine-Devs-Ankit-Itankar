@@ -23,7 +23,8 @@ interface DetectionPageProps {
   detectionError: string | null;
   onRunDetectionAnalysis: (
     recordingRef: string,
-    artifactId?: number
+    artifactId?: number,
+    zoneId?: string
   ) => Promise<void>;
   onRefreshArtifacts: () => Promise<void>;
 }
@@ -40,6 +41,7 @@ export function DetectionPage({
   onRefreshArtifacts,
 }: DetectionPageProps) {
   const [selectedSource, setSelectedSource] = useState("preset:tdoa_impulse");
+  const [zoneId, setZoneId] = useState("ZONE_A");
   const [analyzing, setAnalyzing] = useState(false);
 
   if (!mission) {
@@ -54,16 +56,18 @@ export function DetectionPage({
 
   const handleAnalyze = () => {
     setAnalyzing(true);
+    const cleanedZone = zoneId.trim() || undefined;
     if (selectedSource.startsWith("artifact:")) {
       const artifactId = Number(selectedSource.replace("artifact:", ""));
       const art = signalArtifacts.find((a) => a.id === artifactId);
       void onRunDetectionAnalysis(
         art?.filename ?? `artifact:${artifactId}`,
-        artifactId
+        artifactId,
+        cleanedZone
       ).finally(() => setAnalyzing(false));
       return;
     }
-    void onRunDetectionAnalysis(selectedSource).finally(() =>
+    void onRunDetectionAnalysis(selectedSource, undefined, cleanedZone).finally(() =>
       setAnalyzing(false)
     );
   };
@@ -72,13 +76,21 @@ export function DetectionPage({
     <section className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 className="text-sm font-semibold text-slate-100">
-          Local Life Detection Engine (PC 2 :8001)
+          Stage 3–4: Sensor Survey & 3D Localization (:8001)
         </h2>
         <p className="text-xs text-slate-400">
-          Run multi-channel GCC-PHAT + TDOA localization and decoy rejection on uploaded recordings or synthetic presets.
+          Survey per zone using GCC-PHAT + 3D TDOA. Silent zones remain <strong>NOT_CLEARED</strong>; never outputs confirmed alive.
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="text"
+          value={zoneId}
+          onChange={(e) => setZoneId(e.target.value)}
+          placeholder="ZONE_A"
+          aria-label="Target Zone ID"
+          className="w-24 rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100"
+        />
         <select
           value={selectedSource}
           onChange={(e) => setSelectedSource(e.target.value)}
@@ -186,28 +198,24 @@ export function DetectionPage({
             </h2>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {detection.zone_id && (
+              <StatusBadge tone="BLUE" label={`ZONE: ${detection.zone_id}`} />
+            )}
             <StatusBadge
               tone={
-                detection.detected
+                detection.survey_status === "POTENTIAL_DETECTION"
                   ? "BLUE"
-                  : detection.coordinates
-                    ? "AMBER"
-                    : "AMBER"
+                  : "AMBER"
               }
-              label={
-                detection.detected
-                  ? "POTENTIAL HUMAN SIGNAL"
-                  : detection.coordinates
-                    ? "UNVERIFIED ACOUSTIC SOURCE"
-                    : "NO LIFE SIGNAL"
-              }
+              label={detection.survey_status ?? "UNKNOWN"}
             />
+            <StatusBadge tone="AMBER" label={detection.zone_clearance ?? "NOT_CLEARED"} />
             <StatusBadge
               tone={detection.decoy_rejected ? "GREEN" : "AMBER"}
-              label={detection.decoy_rejected ? "DECOY REJECTED" : "DECOY / NON-CONFIRMED"}
+              label={detection.decoy_rejected ? "DECOY REJECTED" : "NON-DECOY / SCREENED"}
             />
             {detection.synthetic_data && (
-              <StatusBadge tone="AMBER" label="SYNTHETIC DATA" />
+              <StatusBadge tone="AMBER" label="SIMULATED DATA" />
             )}
           </div>
         </div>
@@ -221,11 +229,10 @@ export function DetectionPage({
                 : "UNAVAILABLE"}
             </div>
             <div className="mt-1 text-xs text-slate-400">
-              Uncertainty: ±
-              {detection.uncertainty_radius_m !== null
-                ? detection.uncertainty_radius_m.toFixed(2)
-                : "N/A"}{" "}
-              m
+              Ellipsoid (x/y/z):{" "}
+              {detection.uncertainty_ellipsoid_m
+                ? `±${detection.uncertainty_ellipsoid_m.x.toFixed(2)} / ±${detection.uncertainty_ellipsoid_m.y.toFixed(2)} / ±${detection.uncertainty_ellipsoid_m.z.toFixed(2)} m`
+                : `±${detection.uncertainty_radius_m !== null ? detection.uncertainty_radius_m.toFixed(2) : "N/A"} m`}
             </div>
           </div>
 

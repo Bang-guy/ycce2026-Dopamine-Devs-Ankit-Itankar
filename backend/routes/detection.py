@@ -27,6 +27,8 @@ async def analyze_detection(
         "detection_updated",
         payload.mission_id,
         {
+            "zone_id": result.zone_id,
+            "survey_status": result.survey_status.value,
             "detected": result.detected,
             "signal_type": result.signal_type.value,
             "decoy_rejected": result.decoy_rejected,

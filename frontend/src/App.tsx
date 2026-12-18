@@ -3,12 +3,14 @@ import { useCallback, useEffect, useState } from "react";
 import { ConnectionBanner } from "./components/ConnectionBanner";
 import { Layout, type NavSection } from "./components/Layout";
 import { SafetyDisclaimer } from "./components/SafetyDisclaimer";
+import { StageProgressBar } from "./components/StageProgressBar";
 import { DetectionPage } from "./pages/DetectionPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { PlanningPage } from "./pages/PlanningPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { DEFAULT_SOLVER_SETTINGS, SettingsPage } from "./pages/SettingsPage";
 import { StructuralPage } from "./pages/StructuralPage";
+import { TriagePage } from "./pages/TriagePage";
 import { ApiError, rescueApi } from "./services/api";
 import type {
   DetectionResultResponse,
@@ -18,11 +20,14 @@ import type {
   MissionResponse,
   MissionUpdate,
   Point3D,
+  RemovalPlanResponse,
   RoutePlanResponse,
   ShoringResponse,
   SolverSettings,
   StructureAnalysisResponse,
+  TriageAnalyzeResponse,
   UploadedArtifactResponse,
+  ZoneInput,
 } from "./services/types";
 import { useMissionSync } from "./services/ws";
 
@@ -50,11 +55,14 @@ export function App() {
   const [selectedMissionId, setSelectedMissionId] = useState<string | null>(null);
   const [missionError, setMissionError] = useState<string | null>(null);
 
+  const [triage, setTriage] = useState<TriageAnalyzeResponse | null>(null);
   const [detection, setDetection] = useState<DetectionResultResponse | null>(null);
   const [structure, setStructure] = useState<StructureAnalysisResponse | null>(null);
   const [shoring, setShoring] = useState<ShoringResponse | null>(null);
+  const [removalPlan, setRemovalPlan] = useState<RemovalPlanResponse | null>(null);
   const [routes, setRoutes] = useState<RoutePlanResponse | null>(null);
   const [artifacts, setArtifacts] = useState<UploadedArtifactResponse[]>([]);
+  const [triageError, setTriageError] = useState<string | null>(null);
   const [detectionError, setDetectionError] = useState<string | null>(null);
   const [routeError, setRouteError] = useState<string | null>(null);
   const [structureError, setStructureError] = useState<string | null>(null);
@@ -91,15 +99,20 @@ export function App() {
 
   const loadMissionData = useCallback(async (mission: MissionResponse | null) => {
     if (!mission) {
+      setTriage(null);
       setDetection(null);
       setStructure(null);
       setShoring(null);
+      setRemovalPlan(null);
       setRoutes(null);
       setArtifacts([]);
       return;
     }
     try {
-      const [det, str, sh, rts, arts] = await Promise.all([
+      const [tr, det, str, sh, rem, rts, arts] = await Promise.all([
+        mission.has_triage_result
+          ? rescueApi.getTriageResults(mission.mission_id)
+          : Promise.resolve(null),
         mission.has_detection_result
           ? rescueApi.getDetectionResults(mission.mission_id)
           : Promise.resolve(null),
@@ -109,16 +122,22 @@ export function App() {
         mission.has_structural_result
           ? rescueApi.getShoringResults(mission.mission_id)
           : Promise.resolve(null),
+        mission.has_structural_result
+          ? rescueApi.getRemovalPlan(mission.mission_id)
+          : Promise.resolve(null),
         mission.has_route_plan
           ? rescueApi.getRoutes(mission.mission_id)
           : Promise.resolve(null),
         rescueApi.listArtifacts(mission.mission_id),
       ]);
+      setTriage(tr);
       setDetection(det);
       setStructure(str);
       setShoring(sh);
+      setRemovalPlan(rem);
       setRoutes(rts);
       setArtifacts(arts.artifacts);
+      setTriageError(null);
       setDetectionError(null);
       setRouteError(null);
     } catch {
@@ -214,17 +233,34 @@ export function App() {
     }
   };
 
+  const handleRunTriage = async (zones: ZoneInput[], artifactId?: number) => {
+    if (!selectedMissionId) return;
+    setTriageError(null);
+    try {
+      const res = await rescueApi.analyzeTriage(selectedMissionId, zones, artifactId);
+      setTriage(res);
+      await refreshSystem();
+    } catch (err) {
+      setTriageError(
+        err instanceof ApiError ? err.message : "Failed to run Stage 1 Macro Triage."
+      );
+    }
+  };
+
   const handleRunDetectionAnalysis = async (
     recordingRef: string,
-    artifactId?: number
+    artifactId?: number,
+    zoneId?: string
   ) => {
     if (!selectedMissionId) return;
     setDetectionError(null);
     try {
       const res = await rescueApi.analyzeDetection({
         mission_id: selectedMissionId,
+        zone_id: zoneId,
         recording_ref: recordingRef,
         artifact_id: artifactId ?? null,
+        data_source: "simulated",
         synthetic_data: true,
       });
       setDetection(res);
@@ -238,7 +274,12 @@ export function App() {
     }
   };
 
-  const handleRunStructureAnalysis = async (sceneId: string, artifactId?: number) => {
+  const handleRunStructureAnalysis = async (
+    sceneId: string,
+    artifactId?: number,
+    victimTarget?: Point3D | null,
+    zoneId?: string
+  ) => {
     if (!selectedMissionId) return;
     setStructureError(null);
     try {
@@ -246,7 +287,9 @@ export function App() {
         selectedMissionId,
         sceneId,
         artifactId,
-        solverSettings
+        solverSettings,
+        victimTarget,
+        zoneId
       );
       setStructure(res);
       await refreshSystem();
@@ -255,6 +298,26 @@ export function App() {
         err instanceof ApiError
           ? err.message
           : "Local Structural Engine unavailable."
+      );
+    }
+  };
+
+  const handleComputeRemovalPlan = async (propCapacityKn = 60) => {
+    if (!selectedMissionId) return;
+    setRouteError(null);
+    try {
+      const res = await rescueApi.planRemovalSequence(
+        selectedMissionId,
+        propCapacityKn,
+        solverSettings.load_kg
+      );
+      setRemovalPlan(res);
+      await refreshSystem();
+    } catch (err) {
+      setRouteError(
+        err instanceof ApiError
+          ? err.message
+          : "Removal sequence re-check failed."
       );
     }
   };
@@ -330,6 +393,12 @@ export function App() {
             onRefresh={() => void refreshSystem()}
           />
           <SafetyDisclaimer />
+          {selectedMission && (
+            <StageProgressBar
+              completedStages={selectedMission.completed_stages ?? []}
+              onNavigateStage={setSection}
+            />
+          )}
         </div>
       }
     >
@@ -346,6 +415,17 @@ export function App() {
           onUpdateMission={handleUpdateMission}
           onDeleteMission={handleDeleteMission}
           onRegisterDevice={handleRegisterDevice}
+        />
+      )}
+
+      {section === "triage" && (
+        <TriagePage
+          mission={selectedMission}
+          triage={triage}
+          artifacts={artifacts}
+          triageError={triageError}
+          onRunTriage={handleRunTriage}
+          onRefreshArtifacts={() => loadMissionData(selectedMission)}
         />
       )}
 
@@ -385,13 +465,21 @@ export function App() {
           detection={detection}
           structure={structure}
           shoring={shoring}
+          removalPlan={removalPlan}
           routes={routes}
           routeError={routeError}
           onPlanRoute={handlePlanRoute}
+          onComputeRemovalPlan={handleComputeRemovalPlan}
         />
       )}
 
-      {section === "reports" && <ReportsPage mission={selectedMission} />}
+      {section === "reports" && (
+        <ReportsPage
+          mission={selectedMission}
+          detection={detection}
+          onOutcomeChanged={refreshSystem}
+        />
+      )}
 
       {section === "settings" && (
         <SettingsPage

@@ -14,7 +14,9 @@ from backend.schemas.mission import (
     MissionResponse,
     MissionUpdate,
 )
+from backend.schemas.mission_loop import MissionStageOverviewResponse
 from backend.services import mission_service
+from backend.services.stage_tracker import get_mission_stage_overview
 from backend.services.ws_manager import ws_manager
 
 router = APIRouter(prefix="/mission", tags=["missions"])
@@ -36,6 +38,15 @@ async def create_mission(
     created = mission_service.create_mission(db, payload)
     await ws_manager.broadcast("mission_updated", created.mission_id, {"action": "created"})
     return created
+
+
+@router.get("/{mission_id}/stages", response_model=MissionStageOverviewResponse)
+def get_mission_stages(
+    mission_id: str,
+    db: Session = Depends(get_db),
+) -> MissionStageOverviewResponse:
+    """Return the unified 8-stage execution log appended under mission_id."""
+    return get_mission_stage_overview(db, mission_id)
 
 
 @router.get("/{mission_id}", response_model=MissionResponse)

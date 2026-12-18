@@ -237,3 +237,17 @@ Server broadcasts JSON events:
   "payload": {}
 }
 ```
+
+---
+
+## 9. 8-Stage Mission Loop Additions (`mission_id` Append-Only Record)
+
+Every stage appends a timestamped entry to SQLite `mission_stage_events` (`GET /api/mission/{mission_id}/stages`) with `stage`, `timestamp`, `units`, `confidence_or_uncertainty`, and `data_source` (`"simulated" | "real"`):
+
+- **Stage 1 — Macro Triage (`POST /api/triage/analyze`, `GET /api/triage/results?mission_id=...`):** Rule-based structural void/stairwell/lean-to priority scoring (`0–100`). Heuristic only; never claims `"people are here"`.
+- **Stage 2 — Structural Pre-Check (`POST /api/structure/analyze` with `stage="STAGE_2_PRECHECK"`):** Returns `RED`/`AMBER`/`GREEN` classifications plus `safe_sensor_zones` (`GREEN` blocks only; missing data remains `AMBER`).
+- **Stage 3 & 4 — Sensor Survey & 3D Localization (`POST /api/detection/analyze`):** Returns `survey_status` (`POTENTIAL_DETECTION | NO_DETECTION | UNKNOWN | INSUFFICIENT_DATA`), `zone_clearance: "NOT_CLEARED"`, `coordinates`, and 3-axis `uncertainty_ellipsoid_m`. Never outputs `"confirmed alive"`.
+- **Stage 5 — Structural Re-Analysis With Victim Target (`POST /api/structure/analyze` with `victim_target`):** Applies `200 kg` rescuer surcharge over target/corridor blocks and returns `reclassified_keystones`.
+- **Stage 6 — Extraction Plan (`POST /api/routes`, `POST /api/structure/shoring`, `POST /api/structure/removal-plan`, `GET /api/structure/removal-plan`):** Structure-aware 3D `A*`, shoring `fos_before` / `fos_after` under `200 kg`, and iterative OpenSeesPy stability re-check after EACH block removal.
+- **Stage 7 — Mission Report (`GET /api/reports/{mission_id}`):** Deterministic template report summarizing Stages 1–8 including FoS before/after and removal steps.
+- **Stage 8 — Outcome Feedback (`POST /api/outcomes/{mission_id}`, `GET /api/outcomes/{mission_id}`, `DELETE /api/outcomes/{mission_id}/{entry_id}`):** Records `PERSON_FOUND | NOBODY_THERE | MISSED_PERSON_FOUND` and computes `people_rescued`, `correct_detections`, `wrong_detections`, `false_alarms`, `missed_detections`, `precision`, `recall`, and `mean_localization_error_m`, always labelled `SIMULATED`.

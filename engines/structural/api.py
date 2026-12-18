@@ -1,11 +1,13 @@
 from fastapi import FastAPI, HTTPException
 
 from .analysis import analyze_scene
-from .block_removal import analyze_all_block_removals
+from .block_removal import analyze_all_block_removals, plan_sequential_removal
 from .models import (
     BlockRemovalAnalysisRequest,
     BlockRemovalAnalysisResponse,
     RubbleScene,
+    SequentialRemovalRequest,
+    SequentialRemovalResponse,
     ShoringRequest,
     ShoringResponse,
     StructuralAnalysisRequest,
@@ -78,6 +80,19 @@ def analyze_removals(
 ) -> BlockRemovalAnalysisResponse:
     try:
         return analyze_all_block_removals(request)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post(
+    "/api/structure/removal-plan",
+    response_model=SequentialRemovalResponse,
+)
+def removal_plan(
+    request: SequentialRemovalRequest,
+) -> SequentialRemovalResponse:
+    try:
+        return plan_sequential_removal(request)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 

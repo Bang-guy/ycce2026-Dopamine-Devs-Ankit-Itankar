@@ -3,11 +3,20 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-from backend.schemas.common import Point3D, ResponseEnvelope
+from backend.schemas.common import DataSource, MissionStageName, Point3D, ResponseEnvelope
+
+
+class SurveyStatus(str, Enum):
+    """Allowed Stage 3 zone sensor survey statuses."""
+
+    POTENTIAL_DETECTION = "POTENTIAL_DETECTION"
+    NO_DETECTION = "NO_DETECTION"
+    UNKNOWN = "UNKNOWN"
+    INSUFFICIENT_DATA = "INSUFFICIENT_DATA"
 
 
 class SignalType(str, Enum):
@@ -33,6 +42,11 @@ class DetectionAnalyzeRequest(BaseModel):
     """Request payload for POST /api/detection/analyze."""
 
     mission_id: str = Field(..., min_length=1, max_length=64)
+    zone_id: Optional[str] = Field(
+        default=None,
+        max_length=32,
+        description="Optional Stage 1 zone identifier under survey",
+    )
     recording_ref: Optional[str] = Field(
         default=None,
         description="Reference to uploaded CSV/WAV path or synthetic preset ('preset:tdoa_impulse', etc.)",
@@ -57,15 +71,20 @@ class DetectionAnalyzeRequest(BaseModel):
     )
     bandpass_hz: Optional[list[float]] = None
     synchronization: Optional[dict[str, Any]] = None
+    data_source: DataSource = "simulated"
     synthetic_data: bool = True
 
 
 class DetectionResultResponse(ResponseEnvelope):
-    """Standardized Life Detection Engine output."""
+    """Standardized Stage 3 & Stage 4 Life Detection Engine output."""
 
+    zone_id: Optional[str] = None
+    survey_status: SurveyStatus = SurveyStatus.UNKNOWN
+    zone_clearance: Literal["NOT_CLEARED"] = "NOT_CLEARED"
     detected: bool
     coordinates: Optional[Point3D] = None
     uncertainty_radius_m: Optional[float] = Field(default=None, ge=0)
+    uncertainty_ellipsoid_m: Optional[Point3D] = None
     confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0)
     localization_error_m: Optional[float] = Field(default=None, ge=0)
     signal_type: SignalType

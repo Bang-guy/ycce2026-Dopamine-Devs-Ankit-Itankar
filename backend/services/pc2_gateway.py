@@ -16,15 +16,17 @@ from sqlalchemy.orm import Session
 
 from backend.config import Settings
 from backend.database.models import DetectionResultORM, UploadedArtifactORM
-from backend.schemas.common import Point3D, SourceMode
+from backend.schemas.common import MissionStageName, Point3D, SourceMode
 from backend.schemas.detection import (
     DetectionAnalyzeRequest,
     DetectionResultResponse,
     SensorPosition,
     SignalType,
+    SurveyStatus,
 )
 from backend.services.engine_http import request_engine_json
 from backend.services.mission_service import get_mission_or_404
+from backend.services.stage_tracker import record_stage_event
 
 DEFAULT_3D_SENSORS = [
     SensorPosition(sensor_id="S1", x=0.0, y=0.0, z=0.0),
@@ -49,19 +51,19 @@ def _generate_synthetic_preset(
         t = np.arange(2048, dtype=np.float64) / rate
         base = 0.8 * np.sin(2.0 * math.pi * 60.0 * t) + 0.35 * np.sin(2.0 * math.pi * 120.0 * t)
         data = np.column_stack([base + 0.02 * rng.standard_normal(t.size) for _ in range(n_channels)])
-        return data.tolist(), rate, None, {"verified": True, "preset": preset}
+        return data.tolist(), rate, None, {"status": "synchronized", "maximum_drift_samples": 0.0, "preset": preset}
 
     if preset == "preset:floodwater_noise":
         rate = sampling_rate_hz or 1000.0
         data = 0.4 * rng.standard_normal((2048, n_channels))
-        return data.tolist(), rate, None, {"verified": True, "preset": preset}
+        return data.tolist(), rate, None, {"status": "synchronized", "maximum_drift_samples": 0.0, "preset": preset}
 
-    # Default: "preset:tdoa_impulse" (controlled 48 kHz impulse from known subsurface point)
-    rate = 48000.0
+    # Default: "preset:tdoa_impulse" (controlled 16 kHz / 0.6s impulse from known subsurface point)
+    rate = 16000.0
     truth = Point3D(x=1.0, y=1.0, z=-2.0)
-    n_samples = 4096
+    n_samples = 9600
     t = np.arange(n_samples, dtype=np.float64) / rate
-    pulse_center_s = 0.025
+    pulse_center_s = 0.15
     sigma_s = 0.00045
     dists = [
         math.sqrt((s.x - truth.x) ** 2 + (s.y - truth.y) ** 2 + (s.z - truth.z) ** 2)
@@ -73,7 +75,57 @@ def _generate_synthetic_preset(
         delay_s = (d - min_dist) / propagation_velocity_mps
         pulse = np.exp(-0.5 * ((t - (pulse_center_s + delay_s)) / sigma_s) ** 2)
         cols.append(pulse + 0.01 * rng.standard_normal(n_samples))
-    return np.column_stack(cols).tolist(), rate, truth, {"verified": True, "preset": preset}
+    return np.column_stack(cols).tolist(), rate, truth, {"status": "synchronized", "maximum_drift_samples": 0.0, "preset": preset}
+
+
+def _derive_survey_status(
+    raw: dict[str, Any],
+    coordinates: Optional[Point3D],
+) -> SurveyStatus:
+    """Map PC 2 screening & localization output to Stage 3 allowed survey statuses."""
+    meta = raw.get("processing_metadata") or {}
+    screening = meta.get("detection") or {}
+    localization = meta.get("localization") or {}
+    det_status = str(screening.get("detection_status", "")).upper()
+    rejection_reason = str(screening.get("rejection_reason") or "").upper()
+    channel_count = int(raw.get("channel_count", 0) or 0)
+
+    if "POOR_SIGNAL_QUALITY" in rejection_reason or "INSUFFICIENT" in rejection_reason and det_status == "UNKNOWN":
+        return SurveyStatus.INSUFFICIENT_DATA
+    if channel_count < 2:
+        return SurveyStatus.INSUFFICIENT_DATA
+    if det_status == "REJECTED":
+        return SurveyStatus.NO_DETECTION
+    if det_status == "UNKNOWN":
+        if localization.get("localization_status") == "UNKNOWN" and coordinates is None:
+            return SurveyStatus.INSUFFICIENT_DATA
+        return SurveyStatus.UNKNOWN
+    if det_status == "AMBER" or coordinates is not None:
+        return SurveyStatus.POTENTIAL_DETECTION
+    return SurveyStatus.UNKNOWN
+
+
+def _extract_ellipsoid(
+    raw: dict[str, Any],
+    radius_m: Optional[float],
+) -> Optional[Point3D]:
+    """Extract Stage 4 3-axis uncertainty ellipsoid (m) from PC 2 metadata."""
+    meta = raw.get("processing_metadata") or {}
+    loc = meta.get("localization") or {}
+    unc = loc.get("uncertainty_m")
+    if isinstance(unc, dict):
+        try:
+            return Point3D(
+                x=max(0.0, float(unc.get("x", radius_m or 0.5))),
+                y=max(0.0, float(unc.get("y", radius_m or 0.5))),
+                z=max(0.0, float(unc.get("z", radius_m or 0.5))),
+            )
+        except (TypeError, ValueError):
+            pass
+    if radius_m is not None:
+        r = max(0.0, float(radius_m))
+        return Point3D(x=r, y=r, z=r)
+    return None
 
 
 class PC2Gateway:
@@ -192,16 +244,41 @@ class PC2Gateway:
                 if raw_signal_type in SignalType._value2member_map_
                 else SignalType.UNKNOWN
             )
+            coords = (
+                Point3D.model_validate(raw["coordinates"])
+                if raw.get("coordinates") is not None
+                else None
+            )
+            uncertainty_radius = raw.get("uncertainty_radius_m")
+            ellipsoid = _extract_ellipsoid(raw, uncertainty_radius)
+            survey_status = _derive_survey_status(raw, coords)
+            warnings = list(raw.get("warnings", []))
+            if survey_status == SurveyStatus.NO_DETECTION:
+                warnings.append("Zone remains NOT_CLEARED despite NO_DETECTION.")
+
             result = DetectionResultResponse(
                 mission_id=payload.mission_id,
+                stage=(
+                    MissionStageName.STAGE_4_LOCALIZATION
+                    if coords is not None
+                    else MissionStageName.STAGE_3_SENSOR_SURVEY
+                ),
+                zone_id=payload.zone_id,
                 source_mode=SourceMode.LIVE,
+                data_source=payload.data_source,
                 synthetic_data=bool(raw.get("synthetic_data", payload.synthetic_data)),
-                warnings=list(raw.get("warnings", [])),
+                units={
+                    "coordinates": "m",
+                    "uncertainty_ellipsoid": "m",
+                    "sampling_rate": "Hz",
+                },
+                warnings=warnings,
+                survey_status=survey_status,
+                zone_clearance="NOT_CLEARED",
                 detected=bool(raw.get("detected", False)),
-                coordinates=Point3D.model_validate(raw["coordinates"])
-                if raw.get("coordinates") is not None
-                else None,
-                uncertainty_radius_m=raw.get("uncertainty_radius_m"),
+                coordinates=coords,
+                uncertainty_radius_m=uncertainty_radius,
+                uncertainty_ellipsoid_m=ellipsoid,
                 confidence=raw.get("confidence"),
                 localization_error_m=raw.get("localization_error_m"),
                 signal_type=signal_type,
@@ -226,4 +303,47 @@ class PC2Gateway:
             )
         )
         db.commit()
+
+        zone_label = f" [{payload.zone_id}]" if payload.zone_id else ""
+        record_stage_event(
+            db,
+            mission_id=payload.mission_id,
+            stage=MissionStageName.STAGE_3_SENSOR_SURVEY,
+            status=f"{survey_status.value} ({result.zone_clearance})",
+            units={"channel_count": "channels", "snr": "dB"},
+            confidence_or_uncertainty={
+                "confidence": result.confidence,
+                "signal_type": result.signal_type.value,
+                "decoy_rejected": result.decoy_rejected,
+            },
+            data_source=payload.data_source,
+            summary=f"Stage 3 survey{zone_label}: {survey_status.value}, clearance={result.zone_clearance}, signal={result.signal_type.value}.",
+            payload={
+                "zone_id": payload.zone_id,
+                "survey_status": survey_status.value,
+                "zone_clearance": result.zone_clearance,
+                "decoy_rejected": result.decoy_rejected,
+            },
+        )
+        if coords is not None:
+            record_stage_event(
+                db,
+                mission_id=payload.mission_id,
+                stage=MissionStageName.STAGE_4_LOCALIZATION,
+                status="LOCALIZED" if result.confidence is not None else "LOCALIZED_UNVERIFIED",
+                units={"coordinates": "m", "uncertainty_ellipsoid": "m"},
+                confidence_or_uncertainty={
+                    "uncertainty_radius_m": result.uncertainty_radius_m,
+                    "uncertainty_ellipsoid_m": ellipsoid.model_dump() if ellipsoid else None,
+                    "localization_error_m": result.localization_error_m,
+                },
+                data_source=payload.data_source,
+                summary=f"Stage 4 3D TDOA{zone_label}: ({coords.x:.2f}, {coords.y:.2f}, {coords.z:.2f}) m.",
+                payload={
+                    "zone_id": payload.zone_id,
+                    "coordinates": coords.model_dump(),
+                    "uncertainty_ellipsoid_m": ellipsoid.model_dump() if ellipsoid else None,
+                },
+            )
+
         return result
