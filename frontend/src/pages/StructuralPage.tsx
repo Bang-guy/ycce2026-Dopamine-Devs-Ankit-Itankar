@@ -1,24 +1,31 @@
 import { useState } from "react";
 import { AlertTriangle, Box, ShieldCheck } from "lucide-react";
 
+import { RescueScene3D } from "../3d-viewer/RescueScene3D";
 import { StatusBadge } from "../components/StatusBadge";
 import type {
   BlockClassification,
+  DetectionResultResponse,
   MissionResponse,
+  RoutePlanResponse,
   ShoringResponse,
   StructureAnalysisResponse,
 } from "../services/types";
 
 interface StructuralPageProps {
   mission: MissionResponse | null;
+  detection: DetectionResultResponse | null;
   structure: StructureAnalysisResponse | null;
   shoring: ShoringResponse | null;
+  routes: RoutePlanResponse | null;
 }
 
 export function StructuralPage({
   mission,
+  detection,
   structure,
   shoring,
+  routes,
 }: StructuralPageProps) {
   const [filter, setFilter] = useState<"ALL" | BlockClassification>("ALL");
 
@@ -32,23 +39,32 @@ export function StructuralPage({
 
   if (!structure) {
     return (
-      <section className="rounded-lg border border-amber-500/40 bg-slate-900/70 p-6 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-5 w-5 text-amber-400" />
-            <h2 className="text-base font-semibold text-slate-100">
-              Structural Intelligence — {mission.mission_id}
-            </h2>
+      <div className="space-y-4">
+        <section className="rounded-lg border border-amber-500/40 bg-slate-900/70 p-6 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-400" />
+              <h2 className="text-base font-semibold text-slate-100">
+                Structural Intelligence — {mission.mission_id}
+              </h2>
+            </div>
+            <StatusBadge tone="AMBER" label="NO PC 3 DATA RECORDED" />
           </div>
-          <StatusBadge tone="AMBER" label="NO PC 3 DATA RECORDED" />
-        </div>
-        <p className="text-sm text-slate-300">
-          No structural model, keystone classifications, or Factor of Safety calculations from <strong>PC 3 (Structural Intelligence Engine)</strong> are stored for this mission yet.
-        </p>
-        <p className="text-xs text-slate-400">
-          Note: The Three.js 3D Rubble Viewer (`VIS-01..04`) will be added in Milestone 5, and live PC 3 connection in Milestone 6.
-        </p>
-      </section>
+          <p className="text-sm text-slate-300">
+            No structural model, keystone classifications, or Factor of Safety calculations from <strong>PC 3 (Structural Intelligence Engine)</strong> are stored for this mission yet.
+          </p>
+          <p className="text-xs text-slate-400">
+            The 3D viewport below displays any persisted detection coordinates or planned routes on the 16x16 m datum until PC 3 connects in Milestone 6.
+          </p>
+        </section>
+
+        <RescueScene3D
+          detection={detection}
+          structure={null}
+          shoring={shoring}
+          routes={routes}
+        />
+      </div>
     );
   }
 
@@ -62,6 +78,13 @@ export function StructuralPage({
 
   return (
     <div className="space-y-4">
+      <RescueScene3D
+        detection={detection}
+        structure={structure}
+        shoring={shoring}
+        routes={routes}
+      />
+
       {/* KPI & Shoring Summary */}
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="lg:col-span-2 rounded-lg border border-slate-800 bg-slate-900/70 p-4 space-y-3">

@@ -68,10 +68,10 @@
 
 | Task ID | Task Name | Description | Priority | Dependencies | Est. Effort | Expected Output | Acceptance Criteria | Status |
 |---|---|---|---|---|---|---|---|---|
-| VIS-01 | Three.js rubble viewport | OrbitControls, grid datum, lighting, responsive canvas, click-to-inspect block selection | Critical | FE-01 | 2.0h | `frontend/src/3d-viewer/RescueScene3D.tsx` | Smooth 60fps orbit/zoom with simplified box geometry | Not Started |
-| VIS-02 | Structural & defect overlays | Render blocks colored by `RED`/`AMBER`/`GREEN` + keystone highlight + defect tags | Critical | VIS-01, DSH-03 | 1.5h | `frontend/src/3d-viewer/BlockMeshLayer.tsx` | Selecting block highlights ID, displacement, bearing capacity | Not Started |
-| VIS-03 | Victim & uncertainty cloud | Render estimated victim marker + translucent uncertainty sphere/cloud from PC 2 output | Critical | VIS-01, DSH-02 | 1.0h | `frontend/src/3d-viewer/VictimCloudLayer.tsx` | Hidden/unmarked when no verified detection exists | Not Started |
-| VIS-04 | Entry holes, shoring & routes | Render entry portals, shoring props, and 3D polyline extraction routes | High | VIS-01, DSH-04 | 1.5h | `frontend/src/3d-viewer/RouteAndShoringLayer.tsx` | Visually distinguishes `UNCERTAIN` vs candidate routes | Not Started |
+| VIS-01 | Three.js rubble viewport | OrbitControls, grid datum, lighting, responsive canvas, click-to-inspect block selection | Critical | FE-01 | 2.0h | `frontend/src/3d-viewer/RescueScene3D.tsx` | Smooth 60fps orbit/zoom with simplified box geometry | Completed |
+| VIS-02 | Structural & defect overlays | Render blocks colored by `RED`/`AMBER`/`GREEN` + keystone highlight + defect tags | Critical | VIS-01, DSH-03 | 1.5h | `frontend/src/3d-viewer/BlockMeshLayer.tsx` | Selecting block highlights ID, displacement, bearing capacity | Completed |
+| VIS-03 | Victim & uncertainty cloud | Render estimated victim marker + translucent uncertainty sphere/cloud from PC 2 output | Critical | VIS-01, DSH-02 | 1.0h | `frontend/src/3d-viewer/VictimCloudLayer.tsx` | Hidden/unmarked when no verified detection exists | Completed |
+| VIS-04 | Entry holes, shoring & routes | Render entry portals, shoring props, and 3D polyline extraction routes | High | VIS-01, DSH-04 | 1.5h | `frontend/src/3d-viewer/RouteAndShoringLayer.tsx` | Visually distinguishes `UNCERTAIN` vs candidate routes | Completed |
 
 ---
 

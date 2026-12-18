@@ -207,8 +207,10 @@ export function App() {
       {section === "structural" && (
         <StructuralPage
           mission={selectedMission}
+          detection={detection}
           structure={structure}
           shoring={shoring}
+          routes={routes}
         />
       )}
 
@@ -217,6 +219,7 @@ export function App() {
           mission={selectedMission}
           detection={detection}
           structure={structure}
+          shoring={shoring}
           routes={routes}
           routeError={routeError}
           onPlanRoute={handlePlanRoute}

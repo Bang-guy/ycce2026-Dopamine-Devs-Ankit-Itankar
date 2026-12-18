@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Compass, Route as RouteIcon } from "lucide-react";
 
+import { RescueScene3D } from "../3d-viewer/RescueScene3D";
 import { StatusBadge } from "../components/StatusBadge";
 import type {
   DetectionResultResponse,
   MissionResponse,
   Point3D,
   RoutePlanResponse,
+  ShoringResponse,
   StructureAnalysisResponse,
 } from "../services/types";
 
@@ -14,6 +16,7 @@ interface PlanningPageProps {
   mission: MissionResponse | null;
   detection: DetectionResultResponse | null;
   structure: StructureAnalysisResponse | null;
+  shoring: ShoringResponse | null;
   routes: RoutePlanResponse | null;
   routeError: string | null;
   onPlanRoute: (target: Point3D, entryHoleId?: string, clearanceM?: number) => Promise<void>;
@@ -23,6 +26,7 @@ export function PlanningPage({
   mission,
   detection,
   structure,
+  shoring,
   routes,
   routeError,
   onPlanRoute,
@@ -64,7 +68,8 @@ export function PlanningPage({
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="space-y-4">
+      <div className="grid gap-4 lg:grid-cols-3">
       <section className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 space-y-4">
         <div className="flex items-center gap-2">
           <Compass className="h-5 w-5 text-sky-400" />
@@ -244,6 +249,14 @@ export function PlanningPage({
           </div>
         )}
       </section>
+      </div>
+
+      <RescueScene3D
+        detection={detection}
+        structure={structure}
+        shoring={shoring}
+        routes={routes}
+      />
     </div>
   );
 }
