@@ -56,6 +56,13 @@ class StructureAnalyzeRequest(BaseModel):
         default=None,
         description="Reference to uploaded rubble scene geometry or scenario ID",
     )
+    artifact_id: Optional[int] = Field(
+        default=None,
+        description="Optional uploaded SQLite artifact ID for custom JSON rubble scenes",
+    )
+    density_kg_m3: float = Field(default=2400.0, gt=0)
+    contact_stiffness_n_m: float = Field(default=1_000_000.0, gt=0)
+    gravity_m_s2: float = Field(default=9.81, gt=0)
     incomplete_geometry: bool = False
     synthetic_data: bool = True
 

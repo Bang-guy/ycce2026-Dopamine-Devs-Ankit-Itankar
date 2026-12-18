@@ -1,6 +1,9 @@
 import type {
   ArtifactType,
+  AssistantQueryResponse,
   DetectionResultResponse,
+  DeviceRegistration,
+  DeviceResponse,
   HealthResponse,
   MissionCreate,
   MissionListResponse,
@@ -10,6 +13,7 @@ import type {
   RoutePlanRequest,
   RoutePlanResponse,
   ShoringResponse,
+  SolverSettings,
   StructureAnalysisResponse,
   UploadedArtifactListResponse,
   UploadedArtifactResponse,
@@ -110,6 +114,15 @@ export const rescueApi = {
       method: "DELETE",
     }),
 
+  registerDevice: (missionId: string, payload: DeviceRegistration) =>
+    requestJson<DeviceResponse>(
+      `/api/mission/${encodeURIComponent(missionId)}/devices`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    ),
+
   getDetectionResults: (missionId: string) =>
     getOptional<DetectionResultResponse>(
       `/api/detection/results?mission_id=${encodeURIComponent(missionId)}`
@@ -120,12 +133,21 @@ export const rescueApi = {
       `/api/structure/results?mission_id=${encodeURIComponent(missionId)}`
     ),
 
-  analyzeStructure: (missionId: string, sceneRef = "synthetic_rubble_01") =>
+  analyzeStructure: (
+    missionId: string,
+    sceneRef = "synthetic_rubble_01",
+    artifactId?: number,
+    solver?: SolverSettings
+  ) =>
     requestJson<StructureAnalysisResponse>("/api/structure/analyze", {
       method: "POST",
       body: JSON.stringify({
         mission_id: missionId,
         scene_ref: sceneRef,
+        artifact_id: artifactId ?? null,
+        density_kg_m3: solver?.density_kg_m3 ?? 2400,
+        contact_stiffness_n_m: solver?.contact_stiffness_n_m ?? 1_000_000,
+        gravity_m_s2: solver?.gravity_m_s2 ?? 9.81,
         synthetic_data: true,
       }),
     }),
@@ -203,4 +225,16 @@ export const rescueApi = {
     }
     return (await response.json()) as UploadedArtifactResponse;
   },
+
+  deleteArtifact: (missionId: string, artifactId: number) =>
+    requestJson<void>(
+      `/api/uploads/${encodeURIComponent(missionId)}/${artifactId}`,
+      { method: "DELETE" }
+    ),
+
+  queryAssistant: (missionId: string, question: string) =>
+    requestJson<AssistantQueryResponse>("/api/assistant", {
+      method: "POST",
+      body: JSON.stringify({ mission_id: missionId, question }),
+    }),
 };

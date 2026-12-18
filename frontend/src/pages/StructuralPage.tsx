@@ -10,6 +10,7 @@ import type {
   MissionResponse,
   RoutePlanResponse,
   ShoringResponse,
+  SolverSettings,
   StructureAnalysisResponse,
   UploadedArtifactResponse,
 } from "../services/types";
@@ -21,8 +22,9 @@ interface StructuralPageProps {
   shoring: ShoringResponse | null;
   routes: RoutePlanResponse | null;
   artifacts: UploadedArtifactResponse[];
+  solverSettings: SolverSettings;
   structureError: string | null;
-  onRunStructureAnalysis: (sceneId: string) => Promise<void>;
+  onRunStructureAnalysis: (sceneId: string, artifactId?: number) => Promise<void>;
   onEvaluateShoring: (blockId: string, capacityKn: number) => Promise<void>;
   onRefreshArtifacts: () => Promise<void>;
 }
@@ -34,13 +36,14 @@ export function StructuralPage({
   shoring,
   routes,
   artifacts,
+  solverSettings,
   structureError,
   onRunStructureAnalysis,
   onEvaluateShoring,
   onRefreshArtifacts,
 }: StructuralPageProps) {
   const [filter, setFilter] = useState<"ALL" | BlockClassification>("ALL");
-  const [sceneId, setSceneId] = useState("synthetic_rubble_01");
+  const [selectedSource, setSelectedSource] = useState("builtin:synthetic_rubble_01");
   const [analyzing, setAnalyzing] = useState(false);
   const [shoringCapKn, setShoringCapKn] = useState("60");
   const [shoringBusy, setShoringBusy] = useState(false);
@@ -53,41 +56,65 @@ export function StructuralPage({
     );
   }
 
+  const jsonRubbleArtifacts = artifacts.filter(
+    (a) => a.artifact_type === "rubble" && a.filename.toLowerCase().endsWith(".json")
+  );
+
+  const handleAnalyze = () => {
+    setAnalyzing(true);
+    if (selectedSource.startsWith("artifact:")) {
+      const artifactId = Number(selectedSource.replace("artifact:", ""));
+      const art = jsonRubbleArtifacts.find((a) => a.id === artifactId);
+      void onRunStructureAnalysis(art?.filename ?? "custom_scene", artifactId).finally(() =>
+        setAnalyzing(false)
+      );
+      return;
+    }
+    const sceneId = selectedSource.replace("builtin:", "") || "synthetic_rubble_01";
+    void onRunStructureAnalysis(sceneId).finally(() => setAnalyzing(false));
+  };
+
+  const triggerCard = (
+    <section className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 className="text-sm font-semibold text-slate-100">
+          Local Structural Intelligence Engine (:8002)
+        </h2>
+        <p className="text-xs text-slate-400">
+          Select built-in synthetic scenario or an uploaded <code>.json</code> rubble scene (density {solverSettings.density_kg_m3} kg/m³, k={(solverSettings.contact_stiffness_n_m / 1e6).toFixed(2)} MN/m).
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          value={selectedSource}
+          onChange={(e) => setSelectedSource(e.target.value)}
+          className="rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100"
+        >
+          <option value="builtin:synthetic_rubble_01">
+            Built-in: synthetic_rubble_01
+          </option>
+          {jsonRubbleArtifacts.map((art) => (
+            <option key={art.id} value={`artifact:${art.id}`}>
+              Uploaded: {art.filename} (#{art.id})
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          disabled={analyzing}
+          onClick={handleAnalyze}
+          className="rounded bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+        >
+          {analyzing ? "Analyzing..." : "Run Structural Analysis"}
+        </button>
+      </div>
+    </section>
+  );
+
   if (!structure) {
     return (
       <div className="space-y-4">
-        <section className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-100">
-              PC 3 Structural Intelligence Trigger (LAN :8002)
-            </h2>
-            <p className="text-xs text-slate-400">
-              Requires PC 3 running on port 8002 with PC3_MODE=remote on PC 1.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="text"
-              value={sceneId}
-              onChange={(e) => setSceneId(e.target.value)}
-              placeholder="synthetic_rubble_01"
-              className="rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100"
-            />
-            <button
-              type="button"
-              disabled={analyzing || !sceneId.trim()}
-              onClick={() => {
-                setAnalyzing(true);
-                void onRunStructureAnalysis(sceneId.trim()).finally(() =>
-                  setAnalyzing(false)
-                );
-              }}
-              className="rounded bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
-            >
-              {analyzing ? "Querying PC 3..." : "Run PC 3 Analysis"}
-            </button>
-          </div>
-        </section>
+        {triggerCard}
 
         {structureError && (
           <div className="rounded border border-red-500/50 bg-red-950/50 p-3 text-xs text-red-200">
@@ -98,7 +125,7 @@ export function StructuralPage({
         <ArtifactUploadPanel
           missionId={mission.mission_id}
           artifactType="rubble"
-          title="3D Rubble Scene Files (PC 3 Input)"
+          title="3D Rubble Scene Files (Upload .json to Analyze Directly)"
           accept=".json,.obj,.ply,.stl,.glb"
           artifacts={artifacts}
           onUploaded={onRefreshArtifacts}
@@ -112,13 +139,10 @@ export function StructuralPage({
                 Structural Intelligence — {mission.mission_id}
               </h2>
             </div>
-            <StatusBadge tone="AMBER" label="NO PC 3 DATA RECORDED" />
+            <StatusBadge tone="AMBER" label="UNASSESSED" />
           </div>
           <p className="text-sm text-slate-300">
-            No structural model, keystone classifications, or Factor of Safety calculations from <strong>PC 3 (Structural Intelligence Engine)</strong> are stored for this mission yet.
-          </p>
-          <p className="text-xs text-slate-400">
-            The 3D viewport below displays any persisted detection coordinates or planned routes on the 16x16 m datum until PC 3 connects in Milestone 6.
+            No structural analysis results are stored for this mission yet. Select a scenario above and click <strong>Run Structural Analysis</strong>.
           </p>
         </section>
 
@@ -142,38 +166,7 @@ export function StructuralPage({
 
   return (
     <div className="space-y-4">
-      <section className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-semibold text-slate-100">
-            PC 3 Structural Intelligence Trigger (LAN :8002)
-          </h2>
-          <p className="text-xs text-slate-400">
-            Re-run analysis from PC 3 service on port 8002 (never fakes unavailable data).
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="text"
-            value={sceneId}
-            onChange={(e) => setSceneId(e.target.value)}
-            placeholder="synthetic_rubble_01"
-            className="rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100"
-          />
-          <button
-            type="button"
-            disabled={analyzing || !sceneId.trim()}
-            onClick={() => {
-              setAnalyzing(true);
-              void onRunStructureAnalysis(sceneId.trim()).finally(() =>
-                setAnalyzing(false)
-              );
-            }}
-            className="rounded bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
-          >
-            {analyzing ? "Querying PC 3..." : "Run PC 3 Analysis"}
-          </button>
-        </div>
-      </section>
+      {triggerCard}
 
       {structureError && (
         <div className="rounded border border-red-500/50 bg-red-950/50 p-3 text-xs text-red-200">
@@ -184,7 +177,7 @@ export function StructuralPage({
       <ArtifactUploadPanel
         missionId={mission.mission_id}
         artifactType="rubble"
-        title="3D Rubble Scene Files (PC 3 Input)"
+        title="3D Rubble Scene Files (Upload .json to Analyze Directly)"
         accept=".json,.obj,.ply,.stl,.glb"
         artifacts={artifacts}
         onUploaded={onRefreshArtifacts}
@@ -197,7 +190,6 @@ export function StructuralPage({
         routes={routes}
       />
 
-      {/* KPI & Shoring Summary */}
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="lg:col-span-2 rounded-lg border border-slate-800 bg-slate-900/70 p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -281,12 +273,11 @@ export function StructuralPage({
           </div>
         </section>
 
-        {/* Shoring & Assumptions */}
         <section className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 space-y-3">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-sky-400" />
             <h3 className="text-sm font-semibold text-slate-100">
-              Shoring & Factor of Safety (200 kg Load)
+              Shoring & Factor of Safety ({solverSettings.load_kg} kg Load)
             </h3>
           </div>
 
@@ -345,7 +336,7 @@ export function StructuralPage({
             </div>
           ) : (
             <div className="rounded border border-amber-500/40 bg-amber-950/30 p-3 text-xs text-amber-200">
-              No shoring / 200 kg FoS simulation recorded from PC 3 yet.
+              No shoring / {solverSettings.load_kg} kg FoS evaluation recorded yet.
             </div>
           )}
 

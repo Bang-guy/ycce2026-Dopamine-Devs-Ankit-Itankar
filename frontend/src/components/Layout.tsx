@@ -6,6 +6,7 @@ import {
   FileText,
   LayoutDashboard,
   Radio,
+  Settings as SettingsIcon,
 } from "lucide-react";
 
 export type NavSection =
@@ -13,7 +14,8 @@ export type NavSection =
   | "detection"
   | "structural"
   | "planning"
-  | "reports";
+  | "reports"
+  | "settings";
 
 interface NavItem {
   id: NavSection;
@@ -25,9 +27,10 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { id: "overview", label: "Overview & Missions", shortLabel: "Overview", icon: LayoutDashboard },
   { id: "detection", label: "Life Detection (PC 2)", shortLabel: "Detection", icon: Activity },
-  { id: "structural", label: "Structural & 3D (PC 3)", shortLabel: "Structural", icon: Box },
+  { id: "structural", label: "Structural & 3D", shortLabel: "3D/Struct", icon: Box },
   { id: "planning", label: "Rescue Planning", shortLabel: "Planning", icon: Compass },
   { id: "reports", label: "Advisory & Reports", shortLabel: "Reports", icon: FileText },
+  { id: "settings", label: "System & Settings", shortLabel: "Settings", icon: SettingsIcon },
 ];
 
 interface LayoutProps {
@@ -116,7 +119,7 @@ export function Layout({
 
         {/* Mobile Bottom Navigation */}
         <nav
-          className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-slate-800 bg-slate-900/95 backdrop-blur md:hidden"
+          className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t border-slate-800 bg-slate-900/95 backdrop-blur md:hidden"
           aria-label="Mobile tactical navigation"
         >
           {NAV_ITEMS.map((item) => {

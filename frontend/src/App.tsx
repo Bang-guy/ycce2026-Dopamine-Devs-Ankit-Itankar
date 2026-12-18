@@ -7,21 +7,38 @@ import { DetectionPage } from "./pages/DetectionPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { PlanningPage } from "./pages/PlanningPage";
 import { ReportsPage } from "./pages/ReportsPage";
+import { DEFAULT_SOLVER_SETTINGS, SettingsPage } from "./pages/SettingsPage";
 import { StructuralPage } from "./pages/StructuralPage";
 import { ApiError, rescueApi } from "./services/api";
 import type {
   DetectionResultResponse,
+  DeviceRegistration,
   HealthResponse,
   MissionCreate,
   MissionResponse,
-  MissionStatus,
+  MissionUpdate,
   Point3D,
   RoutePlanResponse,
   ShoringResponse,
+  SolverSettings,
   StructureAnalysisResponse,
   UploadedArtifactResponse,
 } from "./services/types";
 import { useMissionSync } from "./services/ws";
+
+const SOLVER_STORAGE_KEY = "subsurface_solver_settings";
+
+function loadInitialSolverSettings(): SolverSettings {
+  try {
+    const raw = window.localStorage.getItem(SOLVER_STORAGE_KEY);
+    if (raw) {
+      return { ...DEFAULT_SOLVER_SETTINGS, ...(JSON.parse(raw) as Partial<SolverSettings>) };
+    }
+  } catch {
+    // Ignore invalid stored JSON
+  }
+  return DEFAULT_SOLVER_SETTINGS;
+}
 
 export function App() {
   const [section, setSection] = useState<NavSection>("overview");
@@ -40,6 +57,9 @@ export function App() {
   const [artifacts, setArtifacts] = useState<UploadedArtifactResponse[]>([]);
   const [routeError, setRouteError] = useState<string | null>(null);
   const [structureError, setStructureError] = useState<string | null>(null);
+  const [solverSettings, setSolverSettings] = useState<SolverSettings>(
+    loadInitialSolverSettings
+  );
 
   const refreshSystem = useCallback(async () => {
     setHealthLoading(true);
@@ -68,44 +88,41 @@ export function App() {
     }
   }, []);
 
-  const loadMissionData = useCallback(
-    async (mission: MissionResponse | null) => {
-      if (!mission) {
-        setDetection(null);
-        setStructure(null);
-        setShoring(null);
-        setRoutes(null);
-        setArtifacts([]);
-        return;
-      }
-      try {
-        const [det, str, sh, rts, arts] = await Promise.all([
-          mission.has_detection_result
-            ? rescueApi.getDetectionResults(mission.mission_id)
-            : Promise.resolve(null),
-          mission.has_structural_result
-            ? rescueApi.getStructureResults(mission.mission_id)
-            : Promise.resolve(null),
-          mission.has_structural_result
-            ? rescueApi.getShoringResults(mission.mission_id)
-            : Promise.resolve(null),
-          mission.has_route_plan
-            ? rescueApi.getRoutes(mission.mission_id)
-            : Promise.resolve(null),
-          rescueApi.listArtifacts(mission.mission_id),
-        ]);
-        setDetection(det);
-        setStructure(str);
-        setShoring(sh);
-        setRoutes(rts);
-        setArtifacts(arts.artifacts);
-        setRouteError(null);
-      } catch {
-        // Errors on individual polling handled via health banner
-      }
-    },
-    []
-  );
+  const loadMissionData = useCallback(async (mission: MissionResponse | null) => {
+    if (!mission) {
+      setDetection(null);
+      setStructure(null);
+      setShoring(null);
+      setRoutes(null);
+      setArtifacts([]);
+      return;
+    }
+    try {
+      const [det, str, sh, rts, arts] = await Promise.all([
+        mission.has_detection_result
+          ? rescueApi.getDetectionResults(mission.mission_id)
+          : Promise.resolve(null),
+        mission.has_structural_result
+          ? rescueApi.getStructureResults(mission.mission_id)
+          : Promise.resolve(null),
+        mission.has_structural_result
+          ? rescueApi.getShoringResults(mission.mission_id)
+          : Promise.resolve(null),
+        mission.has_route_plan
+          ? rescueApi.getRoutes(mission.mission_id)
+          : Promise.resolve(null),
+        rescueApi.listArtifacts(mission.mission_id),
+      ]);
+      setDetection(det);
+      setStructure(str);
+      setShoring(sh);
+      setRoutes(rts);
+      setArtifacts(arts.artifacts);
+      setRouteError(null);
+    } catch {
+      // Errors on individual polling handled via health banner
+    }
+  }, []);
 
   const selectedMission =
     missions.find((m) => m.mission_id === selectedMissionId) ?? null;
@@ -128,7 +145,8 @@ export function App() {
         evt.event === "detection_updated" ||
         evt.event === "structure_updated" ||
         evt.event === "shoring_updated" ||
-        evt.event === "artifact_uploaded")
+        evt.event === "artifact_uploaded" ||
+        evt.event === "artifact_deleted")
     ) {
       void refreshSystem();
     }
@@ -147,16 +165,16 @@ export function App() {
     }
   };
 
-  const handleUpdateStatus = async (missionId: string, status: MissionStatus) => {
+  const handleUpdateMission = async (missionId: string, payload: MissionUpdate) => {
     setMissionError(null);
     try {
-      const updated = await rescueApi.updateMission(missionId, { status });
+      const updated = await rescueApi.updateMission(missionId, payload);
       setMissions((prev) =>
         prev.map((m) => (m.mission_id === missionId ? updated : m))
       );
     } catch (err) {
       setMissionError(
-        err instanceof ApiError ? err.message : "Failed to update mission status."
+        err instanceof ApiError ? err.message : "Failed to update mission."
       );
     }
   };
@@ -179,18 +197,38 @@ export function App() {
     }
   };
 
-  const handleRunStructureAnalysis = async (sceneId: string) => {
+  const handleRegisterDevice = async (
+    missionId: string,
+    payload: DeviceRegistration
+  ) => {
+    setMissionError(null);
+    try {
+      await rescueApi.registerDevice(missionId, payload);
+      await refreshSystem();
+    } catch (err) {
+      setMissionError(
+        err instanceof ApiError ? err.message : "Failed to register LAN device."
+      );
+    }
+  };
+
+  const handleRunStructureAnalysis = async (sceneId: string, artifactId?: number) => {
     if (!selectedMissionId) return;
     setStructureError(null);
     try {
-      const res = await rescueApi.analyzeStructure(selectedMissionId, sceneId);
+      const res = await rescueApi.analyzeStructure(
+        selectedMissionId,
+        sceneId,
+        artifactId,
+        solverSettings
+      );
       setStructure(res);
       await refreshSystem();
     } catch (err) {
       setStructureError(
         err instanceof ApiError
           ? err.message
-          : "PC 3 Structural Engine unavailable."
+          : "Local Structural Engine unavailable."
       );
     }
   };
@@ -206,7 +244,7 @@ export function App() {
         blockId,
         blk.center,
         capacityKn,
-        200
+        solverSettings.load_kg
       );
       setShoring(res);
       await refreshSystem();
@@ -214,7 +252,7 @@ export function App() {
       setStructureError(
         err instanceof ApiError
           ? err.message
-          : "PC 3 shoring evaluation unavailable."
+          : "Shoring evaluation unavailable."
       );
     }
   };
@@ -239,6 +277,15 @@ export function App() {
       setRouteError(
         err instanceof ApiError ? err.message : "Failed to compute safe route."
       );
+    }
+  };
+
+  const handleUpdateSolverSettings = (next: SolverSettings) => {
+    setSolverSettings(next);
+    try {
+      window.localStorage.setItem(SOLVER_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage error
     }
   };
 
@@ -270,8 +317,9 @@ export function App() {
           missionError={missionError}
           onSelectMission={setSelectedMissionId}
           onCreateMission={handleCreateMission}
-          onUpdateStatus={handleUpdateStatus}
+          onUpdateMission={handleUpdateMission}
           onDeleteMission={handleDeleteMission}
+          onRegisterDevice={handleRegisterDevice}
         />
       )}
 
@@ -292,6 +340,7 @@ export function App() {
           shoring={shoring}
           routes={routes}
           artifacts={artifacts}
+          solverSettings={solverSettings}
           structureError={structureError}
           onRunStructureAnalysis={handleRunStructureAnalysis}
           onEvaluateShoring={handleEvaluateShoring}
@@ -312,6 +361,14 @@ export function App() {
       )}
 
       {section === "reports" && <ReportsPage mission={selectedMission} />}
+
+      {section === "settings" && (
+        <SettingsPage
+          health={health}
+          solverSettings={solverSettings}
+          onUpdateSolverSettings={handleUpdateSolverSettings}
+        />
+      )}
     </Layout>
   );
 }

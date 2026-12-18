@@ -58,3 +58,24 @@ def list_artifacts(
         count=len(artifacts),
         artifacts=artifacts,
     )
+
+
+@router.delete("/{mission_id}/{artifact_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_artifact(
+    mission_id: str,
+    artifact_id: int,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_app_settings),
+) -> None:
+    """Delete an uploaded artifact from SQLite and local upload storage."""
+    upload_service.delete_uploaded_artifact(
+        db=db,
+        settings=settings,
+        mission_id=mission_id,
+        artifact_id=artifact_id,
+    )
+    await ws_manager.broadcast(
+        "artifact_deleted",
+        mission_id,
+        {"artifact_id": artifact_id},
+    )

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Compass, Route as RouteIcon } from "lucide-react";
 
 import { RescueScene3D } from "../3d-viewer/RescueScene3D";
@@ -40,6 +40,17 @@ export function PlanningPage({
   );
   const [clearanceM, setClearanceM] = useState("0.5");
   const [planning, setPlanning] = useState(false);
+
+  useEffect(() => {
+    const coords = detection?.coordinates ?? { x: 2.5, y: 2.5, z: -2.0 };
+    setTargetX(String(coords.x));
+    setTargetY(String(coords.y));
+    setTargetZ(String(coords.z));
+  }, [mission?.mission_id, detection]);
+
+  useEffect(() => {
+    setEntryHoleId(structure?.entry_holes[0]?.hole_id ?? "");
+  }, [mission?.mission_id, structure]);
 
   if (!mission) {
     return (

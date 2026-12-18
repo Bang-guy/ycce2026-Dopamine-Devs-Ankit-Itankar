@@ -33,17 +33,18 @@ export function buildRouteAndShoringGroup(
     group.add(ring);
   }
 
-  // Shoring props (vertical yellow-green support cylinders)
+  // Shoring props (vertical yellow-green support cylinders extending from ground datum z=0)
   for (const prop of shoringLocations) {
-    const pos = toThreeVector(prop.position);
-    const propGeo = new THREE.CylinderGeometry(0.08, 0.1, 1.4, 12);
+    const top = toThreeVector(prop.position);
+    const height = Math.max(0.4, Math.abs(top.y));
+    const propGeo = new THREE.CylinderGeometry(0.08, 0.1, height, 12);
     const propMat = new THREE.MeshStandardMaterial({
       color: 0xa3e635,
       roughness: 0.4,
       metalness: 0.3,
     });
     const mesh = new THREE.Mesh(propGeo, propMat);
-    mesh.position.copy(pos);
+    mesh.position.set(top.x, top.y >= 0 ? height / 2 : -height / 2, top.z);
     group.add(mesh);
   }
 

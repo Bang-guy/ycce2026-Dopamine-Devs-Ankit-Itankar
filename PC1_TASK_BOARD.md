@@ -30,9 +30,9 @@
 
 | ID | Priority | Description | Dependencies | Status | Acceptance Criteria |
 |---|---|---|---|---|---|
-| CORE-01 | High | Allow structural analysis to load uploaded `.json` rubble scenes from `data/uploads/` (not only `data/rubble/scenarios/`) | STAB-01 | Not Started | Upload custom `.json` rubble file -> run analysis -> blocks render in table & 3D |
-| CORE-02 | Medium | Add inline edit for mission `title`, `location`, and `incident_notes` in `OverviewPage.tsx` + `DELETE /api/uploads/{mission_id}/{id}` | None | Not Started | Edited notes persist across reload; uploaded artifacts can be deleted |
-| CORE-03 | Medium | Add LAN device registration/display details in `OverviewPage.tsx` (`POST /api/mission/{id}/devices`) | None | Not Started | Connected tablets/phones register and appear in mission details |
+| CORE-01 | High | Allow structural analysis to load uploaded `.json` rubble scenes from `data/uploads/` (not only `data/rubble/scenarios/`) | STAB-01 | Completed | Upload custom `.json` rubble file -> run analysis -> blocks render in table & 3D |
+| CORE-02 | Medium | Add inline edit for mission `title`, `location`, and `incident_notes` in `OverviewPage.tsx` + `DELETE /api/uploads/{mission_id}/{id}` | None | Completed | Edited notes persist across reload; uploaded artifacts can be deleted |
+| CORE-03 | Medium | Add LAN device registration/display details in `OverviewPage.tsx` (`POST /api/mission/{id}/devices`) | None | Completed | Connected tablets/phones register and appear in mission details |
 
 ---
 
@@ -40,10 +40,10 @@
 
 | ID | Priority | Description | Dependencies | Status | Acceptance Criteria |
 |---|---|---|---|---|---|
-| UX-01 | High | Fix stale `useState` in `PlanningPage.tsx` (`entryHoleId`, `targetX/Y/Z`) so values auto-sync on mission/structure/detection change | None | Not Started | Switching missions updates entry hole & target defaults automatically |
-| UX-02 | Medium | Enrich `RescueScene3D.tsx` inspector with block `defects`, `notes`, and ground-to-block shoring prop height | None | Not Started | Clicking block displays defects & classification reason |
-| UX-03 | Medium | Implement deterministic read-only `/api/assistant` Q&A over persisted SQLite records + SOPs in `ReportsPage.tsx` | None | Not Started | Asking *"Why is B01 AMBER?"* cites actual SQLite block reason; refuses unverified safety claims |
-| UX-04 | Low | Add lightweight Solver Settings panel (density, contact stiffness, rescuer load `kg`, local DB/engine paths) | STAB-01 | Not Started | Custom stiffness/load values propagate to structural analysis & shoring |
+| UX-01 | High | Fix stale `useState` in `PlanningPage.tsx` (`entryHoleId`, `targetX/Y/Z`) so values auto-sync on mission/structure/detection change | None | Completed | Switching missions updates entry hole & target defaults automatically |
+| UX-02 | Medium | Enrich `RescueScene3D.tsx` inspector with block `defects`, `notes`, and ground-to-block shoring prop height | None | Completed | Clicking block displays defects & classification reason |
+| UX-03 | Medium | Implement deterministic read-only `/api/assistant` Q&A over persisted SQLite records + SOPs in `ReportsPage.tsx` | None | Completed | Asking *"Why is B01 AMBER?"* cites actual SQLite block reason; refuses unverified safety claims |
+| UX-04 | Low | Add lightweight Solver Settings panel (density, contact stiffness, rescuer load `kg`, local DB/engine paths) | STAB-01 | Completed | Custom stiffness/load values propagate to structural analysis & shoring |
 
 ---
 

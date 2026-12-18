@@ -170,6 +170,7 @@ class ShoringRequest(BaseModel):
     mission_id: str = Field(min_length=1)
     scene_id: str = Field(min_length=1)
     load_kg: float = Field(default=200.0, gt=0, allow_inf_nan=False)
+    scene: Optional[RubbleScene] = None
     configurations: List[ShoringConfiguration] = Field(default_factory=list)
 
 

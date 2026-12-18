@@ -84,11 +84,12 @@ def analyze_removals(
 
 @app.post("/api/structure/shoring", response_model=ShoringResponse)
 def evaluate(request: ShoringRequest) -> ShoringResponse:
-    scene = None
-    try:
-        scene = load_scenario(request.scene_id)
-    except (FileNotFoundError, ValueError):
-        scene = None
+    scene = request.scene
+    if scene is None:
+        try:
+            scene = load_scenario(request.scene_id)
+        except (FileNotFoundError, ValueError):
+            scene = None
 
     recommended_id, enriched_configs, best_fos, meets_target, caveats = (
         evaluate_shoring_with_mechanics(

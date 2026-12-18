@@ -237,3 +237,35 @@ export interface UploadedArtifactListResponse {
   count: number;
   artifacts: UploadedArtifactResponse[];
 }
+
+export interface DeviceRegistration {
+  device_id: string;
+  device_name: string;
+  platform: string;
+}
+
+export interface SolverSettings {
+  density_kg_m3: number;
+  contact_stiffness_n_m: number;
+  gravity_m_s2: number;
+  load_kg: number;
+}
+
+export interface AssistantCitation {
+  source_type: string;
+  reference: string;
+  excerpt: string;
+}
+
+export interface AssistantQueryResponse {
+  mission_id: string;
+  timestamp: string;
+  source_mode: SourceMode;
+  synthetic_data: boolean;
+  warnings: string[];
+  answer: string;
+  advisory_notice: string;
+  llm_backend: string;
+  citations: AssistantCitation[];
+  missing_data: string | null;
+}

@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 from backend.config import BASE_DIR, Settings, get_settings
 from backend.database.db import create_session_factory, create_sqlite_engine, init_db
+from backend.routes.assistant import router as assistant_router
 from backend.routes.dashboard_data import router as dashboard_data_router
 from backend.routes.health import router as health_router
 from backend.routes.missions import router as missions_router
@@ -92,6 +93,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     app.include_router(health_router, prefix="/api")
     app.include_router(missions_router, prefix="/api")
     app.include_router(routing_router, prefix="/api")
+    app.include_router(assistant_router, prefix="/api")
     app.include_router(dashboard_data_router, prefix="/api")
     app.include_router(structural_router, prefix="/api")
     app.include_router(sync_router, prefix="/api")

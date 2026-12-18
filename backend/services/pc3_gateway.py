@@ -6,6 +6,7 @@ This adapter never fabricates structural safety, displacements, or FoS values.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any, Literal, Optional
 
@@ -16,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.config import Settings
-from backend.database.models import StructuralResultORM
+from backend.database.models import StructuralResultORM, UploadedArtifactORM
 from backend.schemas.common import Dimensions3D, Point3D, SourceMode
 from backend.schemas.structural import (
     BlockClassification,
@@ -205,21 +206,54 @@ class PC3Gateway:
         db: Session,
         payload: StructureAnalyzeRequest,
     ) -> StructureAnalysisResponse:
-        """Fetch scenario from PC 3, run removal surrogate + classification, persist to SQLite."""
+        """Load scenario or uploaded JSON scene, run removal surrogate + classification, persist to SQLite."""
         get_mission_or_404(db, payload.mission_id)
         self._require_remote_mode()
         scene_id = _extract_scene_id(payload.scene_ref)
 
-        async with self._client() as client:
-            raw_scene = await self._request_json(
-                client, "GET", f"/api/structure/scenarios/{scene_id}"
+        uploaded_scene_raw: Optional[dict[str, Any]] = None
+        if payload.artifact_id is not None:
+            art = db.scalar(
+                select(UploadedArtifactORM).where(
+                    UploadedArtifactORM.id == payload.artifact_id,
+                    UploadedArtifactORM.mission_id == payload.mission_id,
+                    UploadedArtifactORM.artifact_type == "rubble",
+                )
             )
+            if art is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"Uploaded rubble artifact {payload.artifact_id} not found for mission '{payload.mission_id}'.",
+                )
+            art_path = Path(art.stored_path)
+            if not art_path.is_file() or art_path.suffix.lower() != ".json":
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail="Only uploaded .json rubble scene files can be analyzed directly by the structural solver.",
+                )
+            try:
+                uploaded_scene_raw = json.loads(art_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail=f"Uploaded scene JSON is invalid: {exc}",
+                ) from exc
+
+        async with self._client() as client:
+            if uploaded_scene_raw is not None:
+                raw_scene = uploaded_scene_raw
+            else:
+                raw_scene = await self._request_json(
+                    client, "GET", f"/api/structure/scenarios/{scene_id}"
+                )
             try:
                 scene = _PC3RubbleScene.model_validate(raw_scene)
             except ValidationError as exc:
                 raise HTTPException(
-                    status_code=status.HTTP_502_BAD_GATEWAY,
-                    detail=f"Invalid scene schema from PC 3: {exc}",
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY
+                    if uploaded_scene_raw is not None
+                    else status.HTTP_502_BAD_GATEWAY,
+                    detail=f"Invalid rubble scene schema: {exc}",
                 ) from exc
 
             raw_removals = await self._request_json(
@@ -228,9 +262,9 @@ class PC3Gateway:
                 "/api/structure/analyze-removals",
                 json_body={
                     "scene": scene.model_dump(),
-                    "density_kg_m3": 2400.0,
-                    "contact_stiffness_n_m": 1_000_000.0,
-                    "gravity_m_s2": 9.81,
+                    "density_kg_m3": payload.density_kg_m3,
+                    "contact_stiffness_n_m": payload.contact_stiffness_n_m,
+                    "gravity_m_s2": payload.gravity_m_s2,
                     "applied_loads_n": {},
                 },
             )
@@ -351,7 +385,11 @@ class PC3Gateway:
                 f"({removals.analysis_model})"
             ),
             assumptions=[
-                "density_kg_m3=2400.0, contact_stiffness_n_m=1000000.0, gravity_m_s2=9.81",
+                (
+                    f"density_kg_m3={payload.density_kg_m3}, "
+                    f"contact_stiffness_n_m={payload.contact_stiffness_n_m}, "
+                    f"gravity_m_s2={payload.gravity_m_s2}"
+                ),
                 "Keystone threshold: displacement > 5.0 cm (0.050 m)",
             ],
             limitations=merged_limitations,
@@ -389,6 +427,40 @@ class PC3Gateway:
             for loc in payload.proposed_locations
         ]
 
+        latest = db.scalar(
+            select(StructuralResultORM)
+            .where(StructuralResultORM.mission_id == payload.mission_id)
+            .order_by(StructuralResultORM.created_at.desc())
+        )
+
+        # Build inline scene context if stored blocks came from a custom uploaded scene
+        inline_scene: Optional[dict[str, Any]] = None
+        if latest is not None:
+            stored_struct = StructureAnalysisResponse.model_validate_json(latest.payload_json)
+            if stored_struct.blocks:
+                inline_scene = {
+                    "mission_id": payload.mission_id,
+                    "scene_id": "mission_stored_scene",
+                    "blocks": [
+                        {
+                            "id": b.block_id,
+                            "center": b.center.model_dump(),
+                            "dimensions_m": [
+                                b.dimensions.width,
+                                b.dimensions.depth,
+                                b.dimensions.height,
+                            ],
+                            "support_ids": ["ground"],
+                            "defects": [
+                                {"type": d.type, "severity": d.severity.upper()}
+                                for d in b.defects
+                            ],
+                            "residual_bearing_capacity_kpa": b.residual_bearing_capacity_kpa,
+                        }
+                        for b in stored_struct.blocks
+                    ],
+                }
+
         async with self._client() as client:
             raw = await self._request_json(
                 client,
@@ -398,6 +470,7 @@ class PC3Gateway:
                     "mission_id": payload.mission_id,
                     "scene_id": "synthetic_rubble_01",
                     "load_kg": payload.load_kg,
+                    "scene": inline_scene,
                     "configurations": pc3_configs,
                 },
             )
@@ -435,11 +508,6 @@ class PC3Gateway:
             limitations=pc3_resp.caveats,
         )
 
-        latest = db.scalar(
-            select(StructuralResultORM)
-            .where(StructuralResultORM.mission_id == payload.mission_id)
-            .order_by(StructuralResultORM.created_at.desc())
-        )
         if latest is not None:
             latest.shoring_json = result.model_dump_json()
             db.commit()

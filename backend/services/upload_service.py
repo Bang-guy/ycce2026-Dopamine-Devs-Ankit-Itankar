@@ -103,3 +103,32 @@ def list_uploaded_artifacts(db: Session, mission_id: str) -> list[UploadedArtifa
         .order_by(UploadedArtifactORM.created_at.desc())
     ).all()
     return [_to_response(r) for r in rows]
+
+
+def delete_uploaded_artifact(
+    db: Session,
+    settings: Settings,
+    mission_id: str,
+    artifact_id: int,
+) -> None:
+    """Delete an uploaded artifact record and its local file inside upload_dir."""
+    get_mission_or_404(db, mission_id)
+    row = db.scalar(
+        select(UploadedArtifactORM).where(
+            UploadedArtifactORM.id == artifact_id,
+            UploadedArtifactORM.mission_id == mission_id,
+        )
+    )
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Artifact {artifact_id} not found for mission '{mission_id}'.",
+        )
+
+    stored = Path(row.stored_path).resolve()
+    upload_root = settings.upload_dir.resolve()
+    if upload_root in stored.parents and stored.is_file():
+        stored.unlink(missing_ok=True)
+
+    db.delete(row)
+    db.commit()
