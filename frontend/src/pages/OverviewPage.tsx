@@ -1,12 +1,14 @@
-import { useState } from "react";
-import { Laptop, PlusCircle, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Laptop, Pencil, PlusCircle, Trash2 } from "lucide-react";
 
 import { StatusBadge } from "../components/StatusBadge";
 import type {
   DetectionResultResponse,
+  DeviceRegistration,
   MissionCreate,
   MissionResponse,
   MissionStatus,
+  MissionUpdate,
   RiskTone,
   ShoringResponse,
   StructureAnalysisResponse,
@@ -43,8 +45,9 @@ interface OverviewPageProps {
   missionError: string | null;
   onSelectMission: (missionId: string) => void;
   onCreateMission: (payload: MissionCreate) => Promise<void>;
-  onUpdateStatus: (missionId: string, status: MissionStatus) => Promise<void>;
+  onUpdateMission: (missionId: string, payload: MissionUpdate) => Promise<void>;
   onDeleteMission: (missionId: string) => Promise<void>;
+  onRegisterDevice: (missionId: string, payload: DeviceRegistration) => Promise<void>;
 }
 
 export function OverviewPage({
@@ -56,8 +59,9 @@ export function OverviewPage({
   missionError,
   onSelectMission,
   onCreateMission,
-  onUpdateStatus,
+  onUpdateMission,
   onDeleteMission,
+  onRegisterDevice,
 }: OverviewPageProps) {
   const [title, setTitle] = useState("");
   const [location, setLocation] = useState("");
@@ -65,6 +69,27 @@ export function OverviewPage({
   const [creating, setCreating] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  // Inline mission metadata editor state
+  const [editing, setEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editLocation, setEditLocation] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  // LAN device registration state
+  const [deviceName, setDeviceName] = useState("Field Rescue Tablet");
+  const [platform, setPlatform] = useState("android-mobile");
+  const [registeringDevice, setRegisteringDevice] = useState(false);
+
+  useEffect(() => {
+    setEditing(false);
+    if (selectedMission) {
+      setEditTitle(selectedMission.title);
+      setEditLocation(selectedMission.location);
+      setEditNotes(selectedMission.incident_notes);
+    }
+  }, [selectedMission]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,6 +106,43 @@ export function OverviewPage({
       setNotes("");
     } finally {
       setCreating(false);
+    }
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedMission || !editTitle.trim() || !editLocation.trim()) return;
+    setSavingEdit(true);
+    try {
+      await onUpdateMission(selectedMission.mission_id, {
+        title: editTitle.trim(),
+        location: editLocation.trim(),
+        incident_notes: editNotes.trim(),
+      });
+      setEditing(false);
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleRegisterDevice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedMission || !deviceName.trim()) return;
+    setRegisteringDevice(true);
+    try {
+      const storageKey = "subsurface_device_id";
+      let deviceId = window.localStorage.getItem(storageKey);
+      if (!deviceId) {
+        deviceId = `dev-${Math.random().toString(36).slice(2, 8)}`;
+        window.localStorage.setItem(storageKey, deviceId);
+      }
+      await onRegisterDevice(selectedMission.mission_id, {
+        device_id: deviceId,
+        device_name: deviceName.trim(),
+        platform,
+      });
+    } finally {
+      setRegisteringDevice(false);
     }
   };
 
@@ -101,6 +163,14 @@ export function OverviewPage({
                 <h2 className="text-lg font-bold text-slate-100">
                   {selectedMission.title}
                 </h2>
+                <button
+                  type="button"
+                  onClick={() => setEditing((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300 hover:bg-slate-700"
+                >
+                  <Pencil className="h-3 w-3" />
+                  {editing ? "Cancel" : "Edit Details"}
+                </button>
               </div>
               <p className="text-xs text-slate-400">
                 Location: {selectedMission.location}
@@ -118,8 +188,8 @@ export function OverviewPage({
                 onChange={(e) => {
                   const next = e.target.value as MissionStatus;
                   setUpdatingStatus(true);
-                  void onUpdateStatus(selectedMission.mission_id, next).finally(() =>
-                    setUpdatingStatus(false)
+                  void onUpdateMission(selectedMission.mission_id, { status: next }).finally(
+                    () => setUpdatingStatus(false)
                   );
                 }}
                 className="rounded border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-semibold text-slate-100 focus:border-sky-500 focus:outline-none"
@@ -133,6 +203,46 @@ export function OverviewPage({
             </div>
           </div>
 
+          {editing && (
+            <form
+              onSubmit={(e) => void handleSaveEdit(e)}
+              className="rounded border border-slate-700 bg-slate-950/70 p-3 grid gap-2.5 sm:grid-cols-3"
+            >
+              <input
+                type="text"
+                required
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                placeholder="Mission title"
+                className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100"
+              />
+              <input
+                type="text"
+                required
+                value={editLocation}
+                onChange={(e) => setEditLocation(e.target.value)}
+                placeholder="Location"
+                className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100"
+              />
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  placeholder="Incident notes"
+                  className="flex-1 rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100"
+                />
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="rounded bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                >
+                  {savingEdit ? "Saving..." : "Save"}
+                </button>
+              </div>
+            </form>
+          )}
+
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded border border-slate-800 bg-slate-950/70 p-3">
               <div className="text-[11px] uppercase tracking-wider text-slate-400">
@@ -140,7 +250,7 @@ export function OverviewPage({
               </div>
               <div className="mt-1.5">
                 {detection === null ? (
-                  <StatusBadge tone="AMBER" label="NO DATA YET" />
+                  <StatusBadge tone="AMBER" label="NOT INTEGRATED" />
                 ) : detection.detected ? (
                   <StatusBadge tone="BLUE" label="POTENTIAL SIGNAL" />
                 ) : (
@@ -150,13 +260,13 @@ export function OverviewPage({
               <p className="mt-1.5 text-xs text-slate-400">
                 {detection?.coordinates
                   ? `(${detection.coordinates.x.toFixed(2)}, ${detection.coordinates.y.toFixed(2)}, ${detection.coordinates.z.toFixed(2)}) m`
-                  : "Awaiting PC 2 localization output"}
+                  : "PC 2 module pending integration"}
               </p>
             </div>
 
             <div className="rounded border border-slate-800 bg-slate-950/70 p-3">
               <div className="text-[11px] uppercase tracking-wider text-slate-400">
-                Structural Risk (PC 3)
+                Structural Risk (Local)
               </div>
               <div className="mt-1.5">
                 {structure === null ? (
@@ -170,7 +280,7 @@ export function OverviewPage({
               <p className="mt-1.5 text-xs text-slate-400">
                 {structure
                   ? `${structure.blocks.length} blocks analyzed`
-                  : "Awaiting PC 3 structural scan"}
+                  : "Run analysis in Structural & 3D"}
               </p>
             </div>
 
@@ -194,22 +304,77 @@ export function OverviewPage({
                 )}
               </div>
               <p className="mt-1.5 text-xs text-slate-400">
-                {shoring ? `${shoring.locations.length} shoring props` : "Awaiting PC 3 shoring check"}
+                {shoring
+                  ? `${shoring.locations.length} shoring props`
+                  : "Evaluate shoring after structural scan"}
               </p>
             </div>
 
-            <div className="rounded border border-slate-800 bg-slate-950/70 p-3">
+            <div className="rounded border border-slate-800 bg-slate-950/70 p-3 space-y-1.5">
               <div className="text-[11px] uppercase tracking-wider text-slate-400">
                 Connected LAN Devices
               </div>
-              <div className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-slate-100">
+              <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-100">
                 <Laptop className="h-4 w-4 text-sky-400" />
                 <span>{selectedMission.connected_devices.length} registered</span>
               </div>
-              <p className="mt-1.5 text-xs text-slate-400">
+              <p className="text-xs text-slate-400">
                 {selectedMission.incident_notes || "No incident notes recorded"}
               </p>
             </div>
+          </div>
+
+          {/* Connected LAN Device Registration & List */}
+          <div className="rounded border border-slate-800 bg-slate-950/60 p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-200">
+                Squad Devices Assigned to {selectedMission.mission_id}
+              </span>
+              <form
+                onSubmit={(e) => void handleRegisterDevice(e)}
+                className="flex flex-wrap items-center gap-2"
+              >
+                <input
+                  type="text"
+                  required
+                  value={deviceName}
+                  onChange={(e) => setDeviceName(e.target.value)}
+                  placeholder="Device name"
+                  className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-100"
+                />
+                <select
+                  value={platform}
+                  onChange={(e) => setPlatform(e.target.value)}
+                  className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-100"
+                >
+                  <option value="android-mobile">Android Mobile</option>
+                  <option value="tablet">Tablet</option>
+                  <option value="windows-laptop">Windows Laptop</option>
+                  <option value="windows-desktop">Windows Desktop</option>
+                </select>
+                <button
+                  type="submit"
+                  disabled={registeringDevice}
+                  className="rounded bg-slate-800 border border-slate-700 px-2.5 py-1 text-xs font-semibold text-sky-300 hover:bg-slate-700"
+                >
+                  {registeringDevice ? "Registering..." : "Register Device"}
+                </button>
+              </form>
+            </div>
+
+            {selectedMission.connected_devices.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {selectedMission.connected_devices.map((d) => (
+                  <span
+                    key={d.device_id}
+                    className="inline-flex items-center gap-1.5 rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] text-slate-200"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    <strong>{d.device_name}</strong> ({d.platform})
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         </section>
       )}
@@ -237,7 +402,7 @@ export function OverviewPage({
 
           {missions.length === 0 ? (
             <div className="rounded-lg border border-dashed border-slate-700 bg-slate-950/50 p-6 text-center text-sm text-slate-400">
-              No missions recorded yet. Create a rescue mission to begin tracking sensor, structural, and routing states.
+              No missions recorded yet. Create a rescue mission to begin tracking structural and routing states.
             </div>
           ) : (
             <div className="space-y-2.5">

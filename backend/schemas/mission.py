@@ -75,9 +75,12 @@ class MissionResponse(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime
     updated_at: datetime
+    has_triage_result: bool = False
     has_detection_result: bool = False
     has_structural_result: bool = False
     has_route_plan: bool = False
+    has_outcome_feedback: bool = False
+    completed_stages: list[str] = Field(default_factory=list)
     connected_devices: list[DeviceResponse] = Field(default_factory=list)
 
 

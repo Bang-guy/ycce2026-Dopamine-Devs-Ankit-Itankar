@@ -17,10 +17,16 @@ from backend.schemas.structural import (
 
 
 def _make_client(tmp_path: Path, **overrides) -> TestClient:
+    defaults = {
+        "pc2_mode": "mock",
+        "pc3_mode": "mock",
+        "pc3_auto_start": False,
+    }
+    defaults.update(overrides)
     settings = Settings(
         db_path=tmp_path / "test_subsurface.db",
         upload_dir=tmp_path / "uploads",
-        **overrides,
+        **defaults,
     )
     app = create_app(settings)
     return TestClient(app)
@@ -36,6 +42,16 @@ def test_health_mock_mode_reports_ok(tmp_path: Path) -> None:
     assert body["database"]["connected"] is True
     assert body["engines"]["life_detection"]["mode"] == "mock"
     assert body["engines"]["structural"]["mode"] == "mock"
+
+
+def test_health_reports_pc2_not_integrated_honestly(tmp_path: Path) -> None:
+    with _make_client(tmp_path, pc2_mode="not_integrated") as client:
+        resp = client.get("/api/health")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "ok"
+    assert body["engines"]["life_detection"]["mode"] == "not_integrated"
+    assert body["engines"]["life_detection"]["reachable"] is False
 
 
 def test_health_degraded_when_remote_engine_unreachable(tmp_path: Path) -> None:

@@ -2,7 +2,13 @@ from dataclasses import dataclass
 from math import isfinite
 from threading import Lock
 
-import openseespy.opensees as ops
+try:
+    import openseespy.opensees as ops
+
+    HAS_OPENSEES = True
+except ImportError:  # pragma: no cover - Python 3.14 fallback when OpenSeesPy wheel absent
+    ops = None
+    HAS_OPENSEES = False
 
 OPENSEES_LOCK = Lock()
 
@@ -39,6 +45,9 @@ def simulate_cantilever_tip_displacement(
         "tip_load_n": tip_load_n,
     }
     _validate_positive_parameters(parameters)
+
+    if ops is None:
+        raise RuntimeError("OpenSeesPy is not installed in this Python environment")
 
     with OPENSEES_LOCK:
         ops.wipe()
@@ -104,6 +113,9 @@ def simulate_midspan_support_removal(
         }
     )
 
+    if ops is None:
+        raise RuntimeError("OpenSeesPy is not installed in this Python environment")
+
     def solve(midspan_supported: bool) -> float:
         ops.wipe()
         try:
@@ -152,6 +164,9 @@ def simulate_midspan_support_removal(
             return displacement_m
         finally:
             ops.wipe()
+
+    if ops is None:
+        raise RuntimeError("OpenSeesPy is not installed in this Python environment")
 
     with OPENSEES_LOCK:
         supported_displacement_m = solve(midspan_supported=True)

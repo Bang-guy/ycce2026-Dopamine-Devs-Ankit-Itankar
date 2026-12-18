@@ -202,17 +202,29 @@ export function RescueScene3D({
       </div>
 
       {selectedBlock && (
-        <div className="rounded-lg border border-sky-500/50 bg-slate-950/80 p-3 text-xs space-y-1.5">
+        <div className="rounded-lg border border-sky-500/50 bg-slate-950/80 p-3 text-xs space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono font-bold text-sky-300">
-              Selected Block: {selectedBlock.block_id}
-            </span>
-            <StatusBadge
-              tone={selectedBlock.classification}
-              label={selectedBlock.classification}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono font-bold text-sky-300">
+                Selected Block: {selectedBlock.block_id}
+              </span>
+              <StatusBadge
+                tone={selectedBlock.classification}
+                label={selectedBlock.classification}
+              />
+              {selectedBlock.keystone && (
+                <StatusBadge tone="RED" label="KEYSTONE (>5 CM)" />
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedBlock(null)}
+              className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-[11px] text-slate-300 hover:bg-slate-800"
+            >
+              Clear
+            </button>
           </div>
-          <div className="grid gap-2 sm:grid-cols-3 text-slate-300">
+          <div className="grid gap-2 sm:grid-cols-4 text-slate-300">
             <div>
               Center:{" "}
               <span className="font-mono">
@@ -235,7 +247,20 @@ export function RescueScene3D({
                   : "N/A"}
               </span>
             </div>
+            <div>
+              Defects:{" "}
+              <span className="font-mono">
+                {selectedBlock.defects.length > 0
+                  ? selectedBlock.defects.map((d) => `${d.type} (${d.severity})`).join(", ")
+                  : "None"}
+              </span>
+            </div>
           </div>
+          {selectedBlock.notes && (
+            <p className="text-slate-400">
+              <strong>Assessment Reason:</strong> {selectedBlock.notes}
+            </p>
+          )}
         </div>
       )}
     </section>

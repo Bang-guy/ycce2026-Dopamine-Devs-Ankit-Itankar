@@ -43,3 +43,17 @@
 - **Reason:** `venv` on PC 1 runs Python `3.14.6`; some C-extension ML/engineering wheels may lag on `3.14`, and heavy local LLMs compete with Vite/browser/3D memory.
 - **Alternatives Considered:** Installing `faiss-cpu` and Ollama upfront in Milestone 1.
 - **Consequences:** Fast, reliable PC 1 builds; optional RAG will use a lightweight Python TF-IDF/BM25 fallback over local SOPs if `faiss-cpu` or Ollama is unavailable.
+
+## DEC-007: Dual Isolated Python Environments for Single-PC Execution (`.\venv` + `.venv-pc3`)
+- **Date:** 2026-12-18
+- **Decision:** Run PC 1 Central Rescue OS (`:8000`) and PC 2 Life Detection (`:8001`, `life ditection/service.py`) under `.\venv` (`Python 3.14.6`), while running PC 3 Structural Intelligence (`:8002`, `engines.structural.api:app`) in an isolated Python `3.11.16` `.venv-pc3` with `openseespy==3.7.0.1`, both auto-managed by `ManagedLocalEngine` (`backend/services/local_engine_manager.py`).
+- **Reason:** OpenSeesPy requires Python `3.11`, whereas PC 1 and PC 2 dependencies run cleanly on `Python 3.14.6`; keeping `.venv-pc3` isolated avoids dependency conflicts and allows all three services to run on PC 1 alone without turning on PC 2 or PC 3.
+- **Alternatives Considered:** Downgrading PC 1 to Python 3.11 globally or running PC 3 without OpenSeesPy.
+- **Consequences:** One-command startup (`scripts/start_pc1.ps1` or `uvicorn backend.main:app`) starts all three services cleanly on `127.0.0.1` ports `8000`/`8001`/`8002`.
+
+## DEC-008: Preserve Uncalibrated PC 2 `confidence: null` and `detected: false` Honestly
+- **Date:** 2026-12-18
+- **Decision:** Update `DetectionResultResponse.confidence` to `Optional[float]` (`number | null` in TypeScript), render `Uncalibrated (N/A)` in `DetectionPage.tsx` when `confidence === null`, and render localized `coordinates` with `detected: false` as an `AMBER` beacon/cloud in `VictimCloudLayer.tsx`.
+- **Reason:** PC 2 (`origin/lak`) performs signal processing, GCC-PHAT/TDOA localization, and generator/floodwater decoy rejection without a calibrated human classifier, so coercing `null` into `0%` or `NaN%` or falsely marking signals `detected: true` would violate disaster-safety rules.
+- **Alternatives Considered:** Synthesizing a heuristic confidence score inside `pc2_gateway.py`.
+- **Consequences:** UI accurately reflects PC 2's physics localization coordinates while clearly communicating uncalibrated probability to rescuers.

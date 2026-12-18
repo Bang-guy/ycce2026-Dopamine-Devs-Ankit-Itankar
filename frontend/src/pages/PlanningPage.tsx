@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Compass, Route as RouteIcon } from "lucide-react";
 
 import { RescueScene3D } from "../3d-viewer/RescueScene3D";
@@ -7,6 +7,7 @@ import type {
   DetectionResultResponse,
   MissionResponse,
   Point3D,
+  RemovalPlanResponse,
   RoutePlanResponse,
   ShoringResponse,
   StructureAnalysisResponse,
@@ -17,9 +18,11 @@ interface PlanningPageProps {
   detection: DetectionResultResponse | null;
   structure: StructureAnalysisResponse | null;
   shoring: ShoringResponse | null;
+  removalPlan: RemovalPlanResponse | null;
   routes: RoutePlanResponse | null;
   routeError: string | null;
   onPlanRoute: (target: Point3D, entryHoleId?: string, clearanceM?: number) => Promise<void>;
+  onComputeRemovalPlan: (propCapacityKn?: number) => Promise<void>;
 }
 
 export function PlanningPage({
@@ -27,9 +30,11 @@ export function PlanningPage({
   detection,
   structure,
   shoring,
+  removalPlan,
   routes,
   routeError,
   onPlanRoute,
+  onComputeRemovalPlan,
 }: PlanningPageProps) {
   const defaultTarget = detection?.coordinates ?? { x: 2.5, y: 2.5, z: -2.0 };
   const [targetX, setTargetX] = useState(String(defaultTarget.x));
@@ -40,6 +45,18 @@ export function PlanningPage({
   );
   const [clearanceM, setClearanceM] = useState("0.5");
   const [planning, setPlanning] = useState(false);
+  const [planningRemoval, setPlanningRemoval] = useState(false);
+
+  useEffect(() => {
+    const coords = detection?.coordinates ?? { x: 2.5, y: 2.5, z: -2.0 };
+    setTargetX(String(coords.x));
+    setTargetY(String(coords.y));
+    setTargetZ(String(coords.z));
+  }, [mission?.mission_id, detection]);
+
+  useEffect(() => {
+    setEntryHoleId(structure?.entry_holes[0]?.hole_id ?? "");
+  }, [mission?.mission_id, structure]);
 
   if (!mission) {
     return (
@@ -257,6 +274,93 @@ export function PlanningPage({
         shoring={shoring}
         routes={routes}
       />
+
+      {/* Stage 6 Sequential Removal Order & Per-Step OpenSeesPy Stability Re-Check */}
+      <section className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-base font-semibold text-slate-100">
+              Stage 6: Computed Block Removal Sequence & Stability Re-Check
+            </h3>
+            <p className="text-xs text-slate-400">
+              Re-runs OpenSeesPy structural equilibrium & FoS (200 kg rescuer load) after EACH block removal. Advisory estimate only.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={planningRemoval || !structure}
+            onClick={() => {
+              setPlanningRemoval(true);
+              void onComputeRemovalPlan(60).finally(() => setPlanningRemoval(false));
+            }}
+            className="rounded bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+          >
+            {planningRemoval ? "Simulating..." : "Compute Removal Order"}
+          </button>
+        </div>
+
+        {removalPlan ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-3 text-xs text-slate-300">
+              <span>
+                <strong>Recommended Order:</strong>{" "}
+                <code className="text-sky-300">
+                  {removalPlan.recommended_removal_order.length > 0
+                    ? removalPlan.recommended_removal_order.join(" -> ")
+                    : "None safely removable"}
+                </code>
+              </span>
+              <span>
+                <strong>FoS Before:</strong> {removalPlan.fos_before ?? "N/A"} |{" "}
+                <strong>FoS After:</strong> {removalPlan.fos_after ?? "N/A"}
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-800 text-slate-400 uppercase">
+                  <tr>
+                    <th className="py-2 pr-3">Step</th>
+                    <th className="py-2 pr-3">Block</th>
+                    <th className="py-2 pr-3">Re-Check</th>
+                    <th className="py-2 pr-3">Max Disp. After</th>
+                    <th className="py-2 pr-3">FoS Before → After</th>
+                    <th className="py-2">Notes</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/80">
+                  {removalPlan.steps.map((s) => (
+                    <tr key={`${s.step}-${s.removed_block_id}`} className="text-slate-200">
+                      <td className="py-2 pr-3 font-mono">#{s.step}</td>
+                      <td className="py-2 pr-3 font-mono font-bold text-sky-300">
+                        {s.removed_block_id}
+                      </td>
+                      <td className="py-2 pr-3">
+                        <StatusBadge
+                          tone={s.stable ? "GREEN" : "RED"}
+                          label={s.status}
+                        />
+                      </td>
+                      <td className="py-2 pr-3 font-mono">
+                        {s.max_displacement_after_cm !== null
+                          ? `${s.max_displacement_after_cm.toFixed(2)} cm`
+                          : "N/A"}
+                      </td>
+                      <td className="py-2 pr-3 font-mono">
+                        {s.fos_before_step ?? "N/A"} → {s.fos_after_step ?? "N/A"}
+                      </td>
+                      <td className="py-2 text-slate-400">{s.notes}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-slate-400">
+            Run Stage 2 Structural Pre-Check first, then click <strong>Compute Removal Order</strong> to simulate step-by-step debris removal stability.
+          </p>
+        )}
+      </section>
     </div>
   );
 }

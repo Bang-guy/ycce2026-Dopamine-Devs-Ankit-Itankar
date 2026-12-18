@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { FileCheck2, Upload } from "lucide-react";
+import { FileCheck2, Trash2, Upload } from "lucide-react";
 
 import { ApiError, rescueApi } from "../services/api";
 import type { ArtifactType, UploadedArtifactResponse } from "../services/types";
@@ -23,6 +23,7 @@ export function ArtifactUploadPanel({
 }: ArtifactUploadPanelProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const filtered = artifacts.filter((a) => a.artifact_type === artifactType);
@@ -40,6 +41,19 @@ export function ArtifactUploadPanel({
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
+    }
+  };
+
+  const handleDelete = async (artifactId: number) => {
+    setDeletingId(artifactId);
+    setError(null);
+    try {
+      await rescueApi.deleteArtifact(missionId, artifactId);
+      await onUploaded();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Delete failed.");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -88,9 +102,20 @@ export function ArtifactUploadPanel({
                 <FileCheck2 className="h-3.5 w-3.5 text-emerald-400" />
                 {item.filename}
               </span>
-              <span className="font-mono text-slate-400">
-                {(item.size_bytes / 1024).toFixed(1)} KB • sha256:{item.sha256.slice(0, 10)}…
-              </span>
+              <div className="flex items-center gap-3">
+                <span className="font-mono text-slate-400">
+                  {(item.size_bytes / 1024).toFixed(1)} KB • sha256:{item.sha256.slice(0, 10)}…
+                </span>
+                <button
+                  type="button"
+                  disabled={deletingId === item.id}
+                  onClick={() => void handleDelete(item.id)}
+                  title={`Delete ${item.filename}`}
+                  className="rounded border border-slate-800 p-1 text-slate-400 transition hover:border-red-500/50 hover:bg-red-950/50 hover:text-red-300 disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </li>
           ))}
         </ul>

@@ -46,6 +46,15 @@ class MissionORM(Base):
     uploads: Mapped[list[UploadedArtifactORM]] = relationship(
         back_populates="mission", cascade="all, delete-orphan"
     )
+    stage_events: Mapped[list[MissionStageEventORM]] = relationship(
+        back_populates="mission", cascade="all, delete-orphan"
+    )
+    triage_results: Mapped[list[TriageResultORM]] = relationship(
+        back_populates="mission", cascade="all, delete-orphan"
+    )
+    outcomes: Mapped[list[RescueOutcomeORM]] = relationship(
+        back_populates="mission", cascade="all, delete-orphan"
+    )
 
 
 class DeviceORM(Base):
@@ -134,3 +143,56 @@ class UploadedArtifactORM(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
 
     mission: Mapped[MissionORM] = relationship(back_populates="uploads")
+
+
+class MissionStageEventORM(Base):
+    """Append-only stage execution log keyed by mission_id across Stages 1-8."""
+
+    __tablename__ = "mission_stage_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    mission_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("missions.mission_id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    stage_name: Mapped[str] = mapped_column(String(48), index=True, nullable=False)
+    status: Mapped[str] = mapped_column(String(48), default="COMPLETED", nullable=False)
+    data_source: Mapped[str] = mapped_column(String(16), default="simulated", nullable=False)
+    units_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    uncertainty_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    payload_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
+
+    mission: Mapped[MissionORM] = relationship(back_populates="stage_events")
+
+
+class TriageResultORM(Base):
+    """Persisted Stage 1 macro-triage priority heatmap per mission."""
+
+    __tablename__ = "triage_results"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    mission_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("missions.mission_id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    data_source: Mapped[str] = mapped_column(String(16), default="simulated", nullable=False)
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
+
+    mission: Mapped[MissionORM] = relationship(back_populates="triage_results")
+
+
+class RescueOutcomeORM(Base):
+    """Persisted Stage 8 simulated post-rescue feedback entry."""
+
+    __tablename__ = "rescue_outcomes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    mission_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("missions.mission_id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    data_source: Mapped[str] = mapped_column(String(16), default="simulated", nullable=False)
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, nullable=False)
+
+    mission: Mapped[MissionORM] = relationship(back_populates="outcomes")

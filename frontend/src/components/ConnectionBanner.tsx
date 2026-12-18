@@ -62,24 +62,30 @@ export function ConnectionBanner({
               <span className="text-slate-400">PC 2 (Life):</span>
               <StatusBadge
                 tone={
-                  pc2?.mode === "mock"
+                  pc2?.mode === "not_integrated" || pc2?.mode === "mock"
                     ? "AMBER"
                     : pc2?.reachable
                       ? "GREEN"
                       : "RED"
                 }
                 label={
-                  pc2?.mode === "mock"
-                    ? "STANDBY (NO LIVE PC2)"
-                    : pc2?.reachable
-                      ? "CONNECTED"
-                      : "OFFLINE"
+                  pc2?.mode === "not_integrated"
+                    ? "NOT INTEGRATED"
+                    : pc2?.mode === "mock"
+                      ? "STANDBY (NO LIVE PC2)"
+                      : pc2?.mode === "local"
+                        ? pc2.reachable
+                          ? "LOCAL (:8001)"
+                          : "LOCAL OFFLINE"
+                        : pc2?.reachable
+                          ? "CONNECTED"
+                          : "OFFLINE"
                 }
               />
             </div>
 
             <div className="flex items-center gap-1.5">
-              <span className="text-slate-400">PC 3 (Struct):</span>
+              <span className="text-slate-400">Structural (PC 3):</span>
               <StatusBadge
                 tone={
                   pc3?.mode === "mock"
@@ -90,10 +96,14 @@ export function ConnectionBanner({
                 }
                 label={
                   pc3?.mode === "mock"
-                    ? "STANDBY (NO LIVE PC3)"
-                    : pc3?.reachable
-                      ? "CONNECTED"
-                      : "OFFLINE"
+                    ? "STANDBY"
+                    : pc3?.mode === "local"
+                      ? pc3.reachable
+                        ? "LOCAL (:8002)"
+                        : "LOCAL OFFLINE"
+                      : pc3?.reachable
+                        ? "CONNECTED"
+                        : "OFFLINE"
                 }
               />
             </div>

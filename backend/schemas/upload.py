@@ -9,10 +9,11 @@ from pydantic import BaseModel
 
 
 class ArtifactType(str, Enum):
-    """Supported upload categories matching PC 2 and PC 3 inputs."""
+    """Supported upload categories matching Stage 1, PC 2, and PC 3 inputs."""
 
     SIGNAL = "signal"
     RUBBLE = "rubble"
+    SITEMAP = "sitemap"
 
 
 class UploadedArtifactResponse(BaseModel):

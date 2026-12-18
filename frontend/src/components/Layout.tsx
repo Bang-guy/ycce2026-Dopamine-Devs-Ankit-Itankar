@@ -4,16 +4,20 @@ import {
   Box,
   Compass,
   FileText,
+  Flame,
   LayoutDashboard,
   Radio,
+  Settings as SettingsIcon,
 } from "lucide-react";
 
 export type NavSection =
   | "overview"
+  | "triage"
   | "detection"
   | "structural"
   | "planning"
-  | "reports";
+  | "reports"
+  | "settings";
 
 interface NavItem {
   id: NavSection;
@@ -24,10 +28,12 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { id: "overview", label: "Overview & Missions", shortLabel: "Overview", icon: LayoutDashboard },
-  { id: "detection", label: "Life Detection (PC 2)", shortLabel: "Detection", icon: Activity },
-  { id: "structural", label: "Structural & 3D (PC 3)", shortLabel: "Structural", icon: Box },
-  { id: "planning", label: "Rescue Planning", shortLabel: "Planning", icon: Compass },
-  { id: "reports", label: "Advisory & Reports", shortLabel: "Reports", icon: FileText },
+  { id: "triage", label: "1. Macro Triage", shortLabel: "Triage", icon: Flame },
+  { id: "detection", label: "3-4. Life Detection", shortLabel: "Detect", icon: Activity },
+  { id: "structural", label: "2 & 5. Structural 3D", shortLabel: "Struct", icon: Box },
+  { id: "planning", label: "6. Extraction Plan", shortLabel: "Plan", icon: Compass },
+  { id: "reports", label: "7-8. Report & Outcomes", shortLabel: "Reports", icon: FileText },
+  { id: "settings", label: "System & Settings", shortLabel: "Config", icon: SettingsIcon },
 ];
 
 interface LayoutProps {
@@ -116,7 +122,7 @@ export function Layout({
 
         {/* Mobile Bottom Navigation */}
         <nav
-          className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-slate-800 bg-slate-900/95 backdrop-blur md:hidden"
+          className="fixed inset-x-0 bottom-0 z-20 flex overflow-x-auto border-t border-slate-800 bg-slate-900/95 backdrop-blur md:hidden"
           aria-label="Mobile tactical navigation"
         >
           {NAV_ITEMS.map((item) => {
@@ -127,7 +133,7 @@ export function Layout({
                 key={item.id}
                 type="button"
                 onClick={() => onSelectSection(item.id)}
-                className={`flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium ${
+                className={`flex min-w-[64px] flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium ${
                   active ? "text-sky-300" : "text-slate-400"
                 }`}
               >

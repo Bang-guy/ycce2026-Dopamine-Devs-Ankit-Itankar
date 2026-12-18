@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.database.models import DetectionResultORM, RescueRouteORM, StructuralResultORM
-from backend.schemas.common import Point3D, SourceMode
+from backend.schemas.common import MissionStageName, Point3D, SourceMode
 from backend.schemas.detection import DetectionResultResponse
 from backend.schemas.routing import RescueRoute, RoutePlanRequest, RoutePlanResponse
 from backend.schemas.structural import (
@@ -27,6 +27,7 @@ from backend.schemas.structural import (
     StructureAnalysisResponse,
 )
 from backend.services.mission_service import get_mission_or_404
+from backend.services.stage_tracker import record_stage_event
 
 VOXEL_STEP_M = 0.5
 GRID_PADDING_M = 2.0
@@ -260,8 +261,11 @@ def plan_and_store_route(db: Session, payload: RoutePlanRequest) -> RoutePlanRes
 
     response = RoutePlanResponse(
         mission_id=payload.mission_id,
+        stage=MissionStageName.STAGE_6_EXTRACTION_PLAN,
         source_mode=SourceMode.LIVE,
-        synthetic_data=False,
+        data_source="simulated",
+        synthetic_data=bool(struct_row.synthetic_data) if struct_row is not None else True,
+        units={"length": "m", "clearance": "m"},
         warnings=warnings,
         target=target,
         routes=[route],
@@ -274,6 +278,18 @@ def plan_and_store_route(db: Session, payload: RoutePlanRequest) -> RoutePlanRes
         )
     )
     db.commit()
+
+    record_stage_event(
+        db,
+        mission_id=payload.mission_id,
+        stage=MissionStageName.STAGE_6_EXTRACTION_PLAN,
+        status=route.risk_level,
+        units={"length": "m"},
+        confidence_or_uncertainty={"uncertain_geometry": route.uncertain_geometry},
+        data_source="simulated",
+        summary=f"Route {route.route_id} ({route.entry_hole_id} -> target): {route.total_length_m} m, risk={route.risk_level}.",
+        payload={"kind": "route", "route_id": route.route_id, "length_m": route.total_length_m, "risk_level": route.risk_level},
+    )
     return response
 
 

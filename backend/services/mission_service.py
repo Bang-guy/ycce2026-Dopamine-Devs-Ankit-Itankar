@@ -48,6 +48,7 @@ def _to_mission_response(mission: MissionORM) -> MissionResponse:
         for d in mission.devices
     ]
 
+    unique_stages = list(dict.fromkeys(e.stage_name for e in mission.stage_events))
     return MissionResponse(
         mission_id=mission.mission_id,
         title=mission.title,
@@ -57,9 +58,12 @@ def _to_mission_response(mission: MissionORM) -> MissionResponse:
         metadata=metadata,
         created_at=mission.created_at,
         updated_at=mission.updated_at,
+        has_triage_result=len(mission.triage_results) > 0,
         has_detection_result=len(mission.detection_results) > 0,
         has_structural_result=len(mission.structural_results) > 0,
         has_route_plan=len(mission.routes) > 0,
+        has_outcome_feedback=len(mission.outcomes) > 0,
+        completed_stages=unique_stages,
         connected_devices=devices,
     )
 

@@ -52,10 +52,17 @@ class RubbleBlock(BaseModel):
         return support_ids
 
 
+class EntryHole(BaseModel):
+    hole_id: str = Field(min_length=1)
+    position: Point3D
+    clearance_m: float = Field(gt=0, allow_inf_nan=False)
+
+
 class RubbleScene(BaseModel):
     mission_id: str = Field(min_length=1)
     scene_id: str = Field(min_length=1)
     blocks: List[RubbleBlock] = Field(min_length=1)
+    entry_holes: List[EntryHole] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_block_references(self) -> "RubbleScene":
@@ -156,12 +163,15 @@ class ShoringConfiguration(BaseModel):
     positions: List[Point3D] = Field(default_factory=list)
     factor_of_safety: Optional[float] = Field(default=None, ge=0)
     bearing_capacity_kpa: Optional[float] = Field(default=None, ge=0)
+    capacity_kn: Optional[float] = Field(default=None, gt=0)
 
 
 class ShoringRequest(BaseModel):
     mission_id: str = Field(min_length=1)
     scene_id: str = Field(min_length=1)
-    configurations: List[ShoringConfiguration]
+    load_kg: float = Field(default=200.0, gt=0, allow_inf_nan=False)
+    scene: Optional[RubbleScene] = None
+    configurations: List[ShoringConfiguration] = Field(default_factory=list)
 
 
 class ShoringResponse(BaseModel):
@@ -170,4 +180,39 @@ class ShoringResponse(BaseModel):
     status: Literal["EVALUATED", "INCOMPLETE"]
     configurations: List[ShoringConfiguration]
     recommended_configuration_id: Optional[str] = None
+    computed_factor_of_safety: Optional[float] = None
+    load_kg: float = 200.0
+    meets_target_fos: bool = False
     caveats: List[str]
+
+
+class RemovalStepOutcome(BaseModel):
+    step: int
+    removed_block_id: str
+    status: Literal["STABLE", "KEYSTONE_EXCEEDED", "NO_LOAD_PATH", "NO_REMAINING_BLOCKS"]
+    max_displacement_change_m: Optional[float] = None
+    fos_before_step: Optional[float] = None
+    fos_after_step: Optional[float] = None
+    stable: bool
+    disconnected_block_ids: List[str] = Field(default_factory=list)
+    notes: str = ""
+
+
+class SequentialRemovalRequest(BaseModel):
+    scene: RubbleScene
+    density_kg_m3: float = Field(default=2400.0, gt=0, allow_inf_nan=False)
+    contact_stiffness_n_m: float = Field(default=1_000_000.0, gt=0, allow_inf_nan=False)
+    gravity_m_s2: float = Field(default=9.81, gt=0, allow_inf_nan=False)
+    load_kg: float = Field(default=200.0, gt=0, allow_inf_nan=False)
+    prop_capacity_kn: float = Field(default=60.0, gt=0, allow_inf_nan=False)
+    candidate_block_ids: Optional[List[str]] = None
+
+
+class SequentialRemovalResponse(BaseModel):
+    mission_id: str
+    scene_id: str
+    fos_before: Optional[float] = None
+    fos_after: Optional[float] = None
+    recommended_removal_order: List[str] = Field(default_factory=list)
+    steps: List[RemovalStepOutcome] = Field(default_factory=list)
+    caveats: List[str] = Field(default_factory=list)

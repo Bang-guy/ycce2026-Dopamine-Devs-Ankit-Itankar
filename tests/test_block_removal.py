@@ -119,3 +119,24 @@ def test_duplicate_support_links_are_rejected():
     assert response.status_code == 422
     details = " ".join(error["msg"] for error in response.json()["detail"])
     assert "support IDs must be unique" in details
+
+
+def test_sequential_removal_plan_rechecks_each_step():
+    scene = removal_request()["scene"]
+    response = client.post(
+        "/api/structure/removal-plan",
+        json={
+            "scene": scene,
+            "density_kg_m3": 2400.0,
+            "contact_stiffness_n_m": 1_000_000.0,
+            "gravity_m_s2": 9.81,
+            "load_kg": 200.0,
+            "prop_capacity_kn": 60.0,
+            "candidate_block_ids": ["B04", "B02", "B01"],
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["fos_before"] is not None
+    assert len(body["steps"]) >= 1
+    assert any(not step["stable"] for step in body["steps"])
