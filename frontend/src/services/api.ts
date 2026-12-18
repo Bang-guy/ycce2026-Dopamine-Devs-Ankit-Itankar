@@ -120,6 +120,16 @@ export const rescueApi = {
       `/api/structure/results?mission_id=${encodeURIComponent(missionId)}`
     ),
 
+  analyzeStructure: (missionId: string, sceneRef = "synthetic_rubble_01") =>
+    requestJson<StructureAnalysisResponse>("/api/structure/analyze", {
+      method: "POST",
+      body: JSON.stringify({
+        mission_id: missionId,
+        scene_ref: sceneRef,
+        synthetic_data: true,
+      }),
+    }),
+
   getShoringResults: (missionId: string) =>
     getOptional<ShoringResponse>(
       `/api/structure/shoring?mission_id=${encodeURIComponent(missionId)}`

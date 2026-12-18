@@ -39,6 +39,7 @@ export function App() {
   const [routes, setRoutes] = useState<RoutePlanResponse | null>(null);
   const [artifacts, setArtifacts] = useState<UploadedArtifactResponse[]>([]);
   const [routeError, setRouteError] = useState<string | null>(null);
+  const [structureError, setStructureError] = useState<string | null>(null);
 
   const refreshSystem = useCallback(async () => {
     setHealthLoading(true);
@@ -164,6 +165,22 @@ export function App() {
     }
   };
 
+  const handleRunStructureAnalysis = async (sceneId: string) => {
+    if (!selectedMissionId) return;
+    setStructureError(null);
+    try {
+      const res = await rescueApi.analyzeStructure(selectedMissionId, sceneId);
+      setStructure(res);
+      await refreshSystem();
+    } catch (err) {
+      setStructureError(
+        err instanceof ApiError
+          ? err.message
+          : "PC 3 Structural Engine unavailable."
+      );
+    }
+  };
+
   const handlePlanRoute = async (
     target: Point3D,
     entryHoleId?: string,
@@ -240,6 +257,8 @@ export function App() {
           shoring={shoring}
           routes={routes}
           artifacts={artifacts}
+          structureError={structureError}
+          onRunStructureAnalysis={handleRunStructureAnalysis}
           onRefreshArtifacts={() => loadMissionData(selectedMissionId)}
         />
       )}

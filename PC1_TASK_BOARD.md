@@ -81,8 +81,8 @@
 |---|---|---|---|---|---|---|---|---|
 | INT-01 | PC 2 & PC 3 contract sign-off | Confirm final JSON payloads, URLs, and ports with PC 2 & PC 3 developers | Critical | FND-04 | 1.0h | Signed-off `PC1_API_CONTRACTS.md` | Both developers confirm schema compatibility | Blocked |
 | INT-02 | PC 2 Life Detection gateway | `/api/detection/analyze` & `/results` forwarding to PC 2 + saving to SQLite (or explicit 503 if offline) | Critical | INT-01, BCK-01 | 1.5h | `backend/routes/detection.py`, `pc2_client.py` | Live PC 2 payload stored and broadcast over WS | Blocked |
-| INT-03 | PC 3 Structural gateway | `/api/structure/analyze` & `/shoring` forwarding to PC 3 + saving to SQLite | Critical | INT-01, BCK-01 | 1.5h | `backend/routes/structural.py`, `pc3_client.py` | Live PC 3 blocks & FoS stored and rendered in 3D | Blocked |
-| INT-04 | Engine disconnect handling | Graceful HTTP 503/degraded handling + cached SQLite fallback display without blocking UI | High | INT-02, INT-03 | 1.0h | Error banners + cached tag | Killing PC 2 or PC 3 shows clear warning, no crash | Not Started |
+| INT-03 | PC 3 Structural gateway | `/api/structure/analyze` & `/shoring` forwarding to PC 3 + saving to SQLite | Critical | INT-01, BCK-01 | 1.5h | `backend/routes/structural.py`, `pc3_gateway.py` | Live PC 3 blocks & FoS stored and rendered in 3D | In Progress |
+| INT-04 | Engine disconnect handling | Graceful HTTP 503/degraded handling + cached SQLite fallback display without blocking UI | High | INT-02, INT-03 | 1.0h | Error banners + cached tag | Killing PC 2 or PC 3 shows clear warning, no crash | In Progress |
 
 ---
 

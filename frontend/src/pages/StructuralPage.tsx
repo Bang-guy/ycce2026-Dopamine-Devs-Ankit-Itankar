@@ -21,6 +21,8 @@ interface StructuralPageProps {
   shoring: ShoringResponse | null;
   routes: RoutePlanResponse | null;
   artifacts: UploadedArtifactResponse[];
+  structureError: string | null;
+  onRunStructureAnalysis: (sceneId: string) => Promise<void>;
   onRefreshArtifacts: () => Promise<void>;
 }
 
@@ -31,9 +33,13 @@ export function StructuralPage({
   shoring,
   routes,
   artifacts,
+  structureError,
+  onRunStructureAnalysis,
   onRefreshArtifacts,
 }: StructuralPageProps) {
   const [filter, setFilter] = useState<"ALL" | BlockClassification>("ALL");
+  const [sceneId, setSceneId] = useState("synthetic_rubble_01");
+  const [analyzing, setAnalyzing] = useState(false);
 
   if (!mission) {
     return (
@@ -46,6 +52,45 @@ export function StructuralPage({
   if (!structure) {
     return (
       <div className="space-y-4">
+        <section className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-100">
+              PC 3 Structural Intelligence Trigger (LAN :8002)
+            </h2>
+            <p className="text-xs text-slate-400">
+              Requires PC 3 running on port 8002 with PC3_MODE=remote on PC 1.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              value={sceneId}
+              onChange={(e) => setSceneId(e.target.value)}
+              placeholder="synthetic_rubble_01"
+              className="rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100"
+            />
+            <button
+              type="button"
+              disabled={analyzing || !sceneId.trim()}
+              onClick={() => {
+                setAnalyzing(true);
+                void onRunStructureAnalysis(sceneId.trim()).finally(() =>
+                  setAnalyzing(false)
+                );
+              }}
+              className="rounded bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+            >
+              {analyzing ? "Querying PC 3..." : "Run PC 3 Analysis"}
+            </button>
+          </div>
+        </section>
+
+        {structureError && (
+          <div className="rounded border border-red-500/50 bg-red-950/50 p-3 text-xs text-red-200">
+            {structureError}
+          </div>
+        )}
+
         <ArtifactUploadPanel
           missionId={mission.mission_id}
           artifactType="rubble"
@@ -93,6 +138,45 @@ export function StructuralPage({
 
   return (
     <div className="space-y-4">
+      <section className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-100">
+            PC 3 Structural Intelligence Trigger (LAN :8002)
+          </h2>
+          <p className="text-xs text-slate-400">
+            Re-run analysis from PC 3 service on port 8002 (never fakes unavailable data).
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={sceneId}
+            onChange={(e) => setSceneId(e.target.value)}
+            placeholder="synthetic_rubble_01"
+            className="rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-100"
+          />
+          <button
+            type="button"
+            disabled={analyzing || !sceneId.trim()}
+            onClick={() => {
+              setAnalyzing(true);
+              void onRunStructureAnalysis(sceneId.trim()).finally(() =>
+                setAnalyzing(false)
+              );
+            }}
+            className="rounded bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+          >
+            {analyzing ? "Querying PC 3..." : "Run PC 3 Analysis"}
+          </button>
+        </div>
+      </section>
+
+      {structureError && (
+        <div className="rounded border border-red-500/50 bg-red-950/50 p-3 text-xs text-red-200">
+          {structureError}
+        </div>
+      )}
+
       <ArtifactUploadPanel
         missionId={mission.mission_id}
         artifactType="rubble"
