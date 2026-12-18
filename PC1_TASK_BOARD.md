@@ -36,8 +36,8 @@
 | BCK-01 | FastAPI app factory | Modular `create_app()` with CORS for LAN and lifespan DB cleanup | Critical | FND-03 | 0.5h | `backend/main.py`, `backend/dependencies.py` | App boots cleanly with `uvicorn backend.main:app` | Completed |
 | BCK-02 | Health & engine probe | `GET /api/health` checking SQLite + PC 2/PC 3 reachability | Critical | BCK-01, DB-01 | 0.5h | `backend/routes/health.py` | Returns `ok` or `degraded` within 2s when engines offline | Completed |
 | BCK-03 | Mission Control endpoints | `GET/POST /api/mission`, `GET/PATCH /api/mission/{id}`, `POST /devices` | Critical | BCK-01, DB-02 | 1.0h | `backend/routes/missions.py`, `mission_service.py` | CRUD + 404/409 handling verified via `pytest` | Completed |
-| BCK-04 | Global error handling | Standardized JSON error envelopes (`detail`, `error_code`, `timestamp`) for validation/HTTP errors | High | BCK-01 | 0.5h | Exception handlers in `backend/main.py` | 422/404/502 responses match `PC1_API_CONTRACTS.md` | Not Started |
-| BCK-05 | 3D Safe Route Planner | `POST/GET /api/routes` using 3D grid A* avoiding `RED` blocks and flagging incomplete geometry | High | BCK-01, DB-02 | 2.0h | `backend/routes/routing.py`, `route_planner.py` | Never routes through `RED` bounding boxes | Not Started |
+| BCK-04 | Global error handling | Standardized JSON error envelopes (`detail`, `error_code`, `timestamp`) for validation/HTTP errors | High | BCK-01 | 0.5h | Exception handlers in `backend/main.py` | 422/404/502 responses match `PC1_API_CONTRACTS.md` | Completed |
+| BCK-05 | 3D Safe Route Planner | `POST/GET /api/routes` using 3D grid A* avoiding `RED` blocks and flagging incomplete geometry | High | BCK-01, DB-02 | 2.0h | `backend/routes/routing.py`, `route_planner.py` | Never routes through `RED` bounding boxes | Completed |
 | BCK-06 | File upload validation | Safe upload endpoint preserving original sensor/rubble files with SHA-256 & size/type checks | High | BCK-01, DB-02 | 1.0h | `backend/routes/uploads.py` | Rejects invalid extensions/empty files; stores metadata in SQLite | Not Started |
 | BCK-07 | Shared Pydantic contracts | Envelope, mission, detection, structural, routing, assistant schemas | Critical | FND-03 | 1.0h | `backend/schemas/*.py` | All models validate sample payloads in `pytest` | Completed |
 
@@ -57,10 +57,10 @@
 
 | Task ID | Task Name | Description | Priority | Dependencies | Est. Effort | Expected Output | Acceptance Criteria | Status |
 |---|---|---|---|---|---|---|---|---|
-| DSH-01 | Mission Overview view | Create/select mission, status stepper, active warnings, connected devices, network banner | Critical | FE-02, FE-03, BCK-03 | 2.0h | `frontend/src/pages/OverviewPage.tsx` | Full mission creation & status updates persist in SQLite | Not Started |
-| DSH-02 | Life Detection panel | Display victim coordinates, confidence, uncertainty radius, signal type, decoy status, empty/waiting state | Critical | FE-03, FE-04 | 1.5h | `frontend/src/pages/DetectionPage.tsx` | Clearly distinguishes human signal vs decoy vs unavailable | Not Started |
-| DSH-03 | Structural Analysis panel | Display RED/AMBER/GREEN block list, displacement (`>5 cm` keystone badge), FoS (`200 kg`), assumptions | Critical | FE-03, FE-04 | 1.5h | `frontend/src/pages/StructuralPage.tsx` | Shows calculation method & caveats; never fakes FoS | Not Started |
-| DSH-04 | Rescue Planning & Reports | Trigger route planning, display waypoints/risk/shoring notes, local JSON/Markdown report export | High | FE-03, BCK-05 | 1.5h | `frontend/src/pages/PlanningPage.tsx`, `ReportsPage.tsx` | Displays `UNCERTAIN` warning when geometry incomplete | Not Started |
+| DSH-01 | Mission Overview view | Create/select mission, status stepper, active warnings, connected devices, network banner | Critical | FE-02, FE-03, BCK-03 | 2.0h | `frontend/src/pages/OverviewPage.tsx` | Full mission creation & status updates persist in SQLite | Completed |
+| DSH-02 | Life Detection panel | Display victim coordinates, confidence, uncertainty radius, signal type, decoy status, empty/waiting state | Critical | FE-03, FE-04 | 1.5h | `frontend/src/pages/DetectionPage.tsx` | Clearly distinguishes human signal vs decoy vs unavailable | Completed |
+| DSH-03 | Structural Analysis panel | Display RED/AMBER/GREEN block list, displacement (`>5 cm` keystone badge), FoS (`200 kg`), assumptions | Critical | FE-03, FE-04 | 1.5h | `frontend/src/pages/StructuralPage.tsx` | Shows calculation method & caveats; never fakes FoS | Completed |
+| DSH-04 | Rescue Planning & Reports | Trigger route planning, display waypoints/risk/shoring notes, local JSON/Markdown report export | High | FE-03, BCK-05 | 1.5h | `frontend/src/pages/PlanningPage.tsx`, `ReportsPage.tsx` | Displays `UNCERTAIN` warning when geometry incomplete | Completed |
 
 ---
 

@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from backend.config import Settings, get_settings
 from backend.database.db import create_session_factory, create_sqlite_engine, init_db
+from backend.routes.dashboard_data import router as dashboard_data_router
 from backend.routes.health import router as health_router
 from backend.routes.missions import router as missions_router
+from backend.routes.routing import router as routing_router
 
 
 def create_app(custom_settings: Settings | None = None) -> FastAPI:
@@ -48,8 +53,36 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
 
+    @app.exception_handler(HTTPException)
+    async def _http_exception_handler(_request: Request, exc: HTTPException) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "error_code": f"HTTP_{exc.status_code}",
+                "detail": exc.detail,
+                "source": "pc1",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            },
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation_exception_handler(
+        _request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            content={
+                "error_code": "VALIDATION_ERROR",
+                "detail": exc.errors(),
+                "source": "pc1",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            },
+        )
+
     app.include_router(health_router, prefix="/api")
     app.include_router(missions_router, prefix="/api")
+    app.include_router(routing_router, prefix="/api")
+    app.include_router(dashboard_data_router, prefix="/api")
     return app
 
 

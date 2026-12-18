@@ -51,6 +51,12 @@ def update_mission(
     return mission_service.update_mission(db, mission_id, payload)
 
 
+@router.delete("/{mission_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_mission(mission_id: str, db: Session = Depends(get_db)) -> None:
+    """Delete a rescue mission and its persisted child records."""
+    mission_service.delete_mission(db, mission_id)
+
+
 @router.post(
     "/{mission_id}/devices",
     response_model=DeviceResponse,

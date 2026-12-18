@@ -169,3 +169,10 @@ def register_device(
         status=device.status,
         last_seen=device.last_seen,
     )
+
+
+def delete_mission(db: Session, mission_id: str) -> None:
+    """Delete a mission and all cascaded SQLite records."""
+    mission = get_mission_or_404(db, mission_id)
+    db.delete(mission)
+    db.commit()

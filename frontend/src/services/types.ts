@@ -191,6 +191,13 @@ export interface RescueRoute {
   notes: string;
 }
 
+export interface RoutePlanRequest {
+  mission_id: string;
+  entry_hole_id?: string;
+  target?: Point3D;
+  clearance_m?: number;
+}
+
 export interface RoutePlanResponse {
   mission_id: string;
   timestamp: string;
@@ -199,4 +206,15 @@ export interface RoutePlanResponse {
   warnings: string[];
   target: Point3D | null;
   routes: RescueRoute[];
+}
+
+export interface MissionReportResponse {
+  mission_id: string;
+  generated_at: string;
+  mission: MissionResponse;
+  detection: DetectionResultResponse | null;
+  structural: StructureAnalysisResponse | null;
+  shoring: ShoringResponse | null;
+  routes: RoutePlanResponse | null;
+  markdown: string;
 }

@@ -1,9 +1,15 @@
 import type {
+  DetectionResultResponse,
   HealthResponse,
   MissionCreate,
   MissionListResponse,
+  MissionReportResponse,
   MissionResponse,
   MissionUpdate,
+  RoutePlanRequest,
+  RoutePlanResponse,
+  ShoringResponse,
+  StructureAnalysisResponse,
 } from "./types";
 
 export class ApiError extends Error {
@@ -37,12 +43,20 @@ async function requestJson<T>(
     if (!response.ok) {
       let detail = `HTTP ${response.status}`;
       try {
-        const body = (await response.json()) as { detail?: string };
-        if (body.detail) detail = body.detail;
+        const body = (await response.json()) as { detail?: unknown };
+        if (typeof body.detail === "string") {
+          detail = body.detail;
+        } else if (body.detail !== undefined) {
+          detail = JSON.stringify(body.detail);
+        }
       } catch {
         // Non-JSON error body
       }
       throw new ApiError(response.status, detail);
+    }
+
+    if (response.status === 204) {
+      return undefined as T;
     }
 
     return (await response.json()) as T;
@@ -54,6 +68,17 @@ async function requestJson<T>(
     throw new ApiError(0, "PC 1 Central Server unreachable over LAN.");
   } finally {
     window.clearTimeout(timer);
+  }
+}
+
+async function getOptional<T>(path: string): Promise<T | null> {
+  try {
+    return await requestJson<T>(path);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) {
+      return null;
+    }
+    throw err;
   }
 }
 
@@ -76,4 +101,40 @@ export const rescueApi = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+
+  deleteMission: (missionId: string) =>
+    requestJson<void>(`/api/mission/${encodeURIComponent(missionId)}`, {
+      method: "DELETE",
+    }),
+
+  getDetectionResults: (missionId: string) =>
+    getOptional<DetectionResultResponse>(
+      `/api/detection/results?mission_id=${encodeURIComponent(missionId)}`
+    ),
+
+  getStructureResults: (missionId: string) =>
+    getOptional<StructureAnalysisResponse>(
+      `/api/structure/results?mission_id=${encodeURIComponent(missionId)}`
+    ),
+
+  getShoringResults: (missionId: string) =>
+    getOptional<ShoringResponse>(
+      `/api/structure/shoring?mission_id=${encodeURIComponent(missionId)}`
+    ),
+
+  getRoutes: (missionId: string) =>
+    getOptional<RoutePlanResponse>(
+      `/api/routes?mission_id=${encodeURIComponent(missionId)}`
+    ),
+
+  planRoutes: (payload: RoutePlanRequest) =>
+    requestJson<RoutePlanResponse>("/api/routes", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  getMissionReport: (missionId: string) =>
+    requestJson<MissionReportResponse>(
+      `/api/reports/${encodeURIComponent(missionId)}`
+    ),
 };
