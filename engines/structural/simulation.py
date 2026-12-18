@@ -4,7 +4,7 @@ from threading import Lock
 
 import openseespy.opensees as ops
 
-_OPENSEES_LOCK = Lock()
+OPENSEES_LOCK = Lock()
 
 
 @dataclass(frozen=True)
@@ -40,7 +40,7 @@ def simulate_cantilever_tip_displacement(
     }
     _validate_positive_parameters(parameters)
 
-    with _OPENSEES_LOCK:
+    with OPENSEES_LOCK:
         ops.wipe()
         try:
             ops.model("basic", "-ndm", 2, "-ndf", 3)
@@ -153,7 +153,7 @@ def simulate_midspan_support_removal(
         finally:
             ops.wipe()
 
-    with _OPENSEES_LOCK:
+    with OPENSEES_LOCK:
         supported_displacement_m = solve(midspan_supported=True)
         removed_displacement_m = solve(midspan_supported=False)
 

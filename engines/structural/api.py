@@ -1,7 +1,10 @@
 from fastapi import FastAPI, HTTPException
 
 from .analysis import analyze_scene, evaluate_shoring
+from .block_removal import analyze_all_block_removals
 from .models import (
+    BlockRemovalAnalysisRequest,
+    BlockRemovalAnalysisResponse,
     RubbleScene,
     ShoringRequest,
     ShoringResponse,
@@ -56,6 +59,19 @@ def analyze(request: StructuralAnalysisRequest) -> StructuralAnalysisResponse:
         keystone_ids=keystone_ids,
         caveats=caveats,
     )
+
+
+@app.post(
+    "/api/structure/analyze-removals",
+    response_model=BlockRemovalAnalysisResponse,
+)
+def analyze_removals(
+    request: BlockRemovalAnalysisRequest,
+) -> BlockRemovalAnalysisResponse:
+    try:
+        return analyze_all_block_removals(request)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 @app.post("/api/structure/shoring", response_model=ShoringResponse)

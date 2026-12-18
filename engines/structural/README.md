@@ -25,6 +25,7 @@ Run the structural API tests with:
 - `GET /health`
 - `GET /api/structure/scenarios/{scene_id}`
 - `POST /api/structure/analyze`
+- `POST /api/structure/analyze-removals`
 - `POST /api/structure/shoring`
 
 The bundled `synthetic_rubble_01` scenario can be loaded from
@@ -59,3 +60,12 @@ elastic beam before and after its midspan support is removed. The test uses a 20
 equivalent vertical load and checks the unsupported beam against the analytical
 simply-supported beam solution. This is a controlled support-removal surrogate only;
 it does not represent a concrete block, rubble contact, or rescue recommendation.
+
+`POST /api/structure/analyze-removals` evaluates removing each scene block once using
+a 1D vertical spring-network surrogate. The request must explicitly provide
+`density_kg_m3`, `contact_stiffness_n_m`, and `gravity_m_s2`; `applied_loads_n` can
+specify additional downward loads by block ID. Each result compares the remaining
+blocks' displacements to the baseline. Cases without a ground load path are reported
+as `NO_LOAD_PATH`, without inventing a displacement. This model excludes 3D contact,
+one-way contact, friction, rotation, cracking, and material failure. Support links act
+as bilateral linear springs, including tension, which is not realistic for many rubble contacts.
