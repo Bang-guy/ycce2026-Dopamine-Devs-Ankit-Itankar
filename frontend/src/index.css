@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    font-family:
+      "Segoe UI",
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      "Roboto",
+      sans-serif;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family:
+      "Cascadia Code",
+      "Consolas",
+      ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      monospace;
+  }
+}

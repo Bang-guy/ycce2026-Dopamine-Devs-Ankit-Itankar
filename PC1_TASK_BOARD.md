@@ -14,7 +14,7 @@
 | FND-01 | Inspect repo & toolchain | Audit docs (`README.md`, `context/project_context.md`), Python `venv`, Node/npm | Critical | None | 0.5h | Verified tool versions & missing component list | Python 3.14.6, FastAPI, Node v24.18, npm 12.2.2 verified | Completed |
 | FND-02 | Initialize Git & `.gitignore` | Initialize `main`, ignore `venv/`, SQLite WAL/SHM, build artifacts, push to GitHub | Critical | FND-01 | 0.5h | Clean `.git` + `.gitignore` on `origin/main` | `git status` clean, `venv/` & `.db-wal` excluded | Completed |
 | FND-03 | Environment & config module | Create `backend/config.py` with LAN bind, SQLite path, PC 2/PC 3 URLs | High | FND-01 | 0.5h | `backend/config.py` | Settings load from env vars and create `data/` dirs | Completed |
-| FND-04 | Phase One planning docs | Author `PC1_MASTER_PLAN.md`, `PC1_TASK_BOARD.md`, `PC1_ARCHITECTURE.md`, `PC1_API_CONTRACTS.md`, `PC1_DEVELOPMENT_ROADMAP.md`, `PC1_DECISIONS.md` | Critical | FND-01 | 1.5h | 6 planning markdown files in repo | Approved by PC 1 Lead before further coding | In Progress |
+| FND-04 | Phase One planning docs | Author `PC1_MASTER_PLAN.md`, `PC1_TASK_BOARD.md`, `PC1_ARCHITECTURE.md`, `PC1_API_CONTRACTS.md`, `PC1_DEVELOPMENT_ROADMAP.md`, `PC1_DECISIONS.md` | Critical | FND-01 | 1.5h | 6 planning markdown files in repo | Approved by PC 1 Lead before further coding | Completed |
 
 ---
 
@@ -22,10 +22,10 @@
 
 | Task ID | Task Name | Description | Priority | Dependencies | Est. Effort | Expected Output | Acceptance Criteria | Status |
 |---|---|---|---|---|---|---|---|---|
-| FE-01 | Scaffold Vite + React + TS | Initialize `frontend/` with React, TypeScript, Tailwind CSS, offline-safe config | Critical | FND-04 | 1.0h | `frontend/package.json`, `vite.config.ts`, `tsconfig.json` | `npm run build` succeeds locally with zero errors | Not Started |
-| FE-02 | App shell & routing | Tactical dark layout, responsive nav (Overview, Life Detection, Structural, Rescue Plan, Reports/AI) | Critical | FE-01 | 1.5h | `frontend/src/App.tsx`, `Layout.tsx` | Mobile & desktop navigation switch views cleanly | Not Started |
-| FE-03 | Typed API & WS client | Strongly-typed fetch wrapper for `/api/*` + reconnectable WebSocket hook for `/api/sync` | Critical | FE-01 | 1.5h | `frontend/src/services/api.ts`, `ws.ts`, `types.ts` | Handles HTTP errors & server disconnect without crashing | Not Started |
-| FE-04 | Status & safety components | Reusable `StatusBadge` (`RED`/`AMBER`/`GREEN`/`BLUE`), `ConnectionBanner`, `SafetyDisclaimer` | High | FE-02 | 1.0h | `frontend/src/components/` | Missing data renders `AMBER`/Unavailable, never `GREEN` | Not Started |
+| FE-01 | Scaffold Vite + React + TS | Initialize `frontend/` with React, TypeScript, Tailwind CSS, offline-safe config | Critical | FND-04 | 1.0h | `frontend/package.json`, `vite.config.ts`, `tsconfig.json` | `npm run build` succeeds locally with zero errors | Completed |
+| FE-02 | App shell & routing | Tactical dark layout, responsive nav (Overview, Life Detection, Structural, Rescue Plan, Reports/AI) | Critical | FE-01 | 1.5h | `frontend/src/App.tsx`, `Layout.tsx` | Mobile & desktop navigation switch views cleanly | Completed |
+| FE-03 | Typed API & WS client | Strongly-typed fetch wrapper for `/api/*` + reconnectable WebSocket hook for `/api/sync` | Critical | FE-01 | 1.5h | `frontend/src/services/api.ts`, `ws.ts`, `types.ts` | Handles HTTP errors & server disconnect without crashing | Completed |
+| FE-04 | Status & safety components | Reusable `StatusBadge` (`RED`/`AMBER`/`GREEN`/`BLUE`), `ConnectionBanner`, `SafetyDisclaimer` | High | FE-02 | 1.0h | `frontend/src/components/` | Missing data renders `AMBER`/Unavailable, never `GREEN` | Completed |
 
 ---
 
