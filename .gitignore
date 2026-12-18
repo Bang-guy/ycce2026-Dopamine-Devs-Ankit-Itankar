@@ -1,6 +1,7 @@
 # Python virtual environments & cache
 venv/
 .venv/
+.venv-pc3/
 __pycache__/
 *.py[cod]
 *.pyo

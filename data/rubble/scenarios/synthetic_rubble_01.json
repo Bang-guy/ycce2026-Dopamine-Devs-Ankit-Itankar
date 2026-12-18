@@ -1,0 +1,47 @@
+{
+  "mission_id": "DEMO-MISSION-001",
+  "scene_id": "synthetic_rubble_01",
+  "blocks": [
+    {
+      "id": "B01",
+      "center": { "x": 0.0, "y": 0.0, "z": 0.25 },
+      "dimensions_m": [2.0, 1.0, 0.5],
+      "support_ids": ["ground"],
+      "defects": []
+    },
+    {
+      "id": "B02",
+      "center": { "x": 1.5, "y": 0.0, "z": 0.75 },
+      "dimensions_m": [1.0, 1.0, 0.5],
+      "support_ids": ["B01"],
+      "defects": [
+        { "type": "surface_crack", "severity": "LOW" }
+      ]
+    },
+    {
+      "id": "B03",
+      "center": { "x": -1.0, "y": 0.0, "z": 0.75 },
+      "dimensions_m": [1.0, 1.0, 0.5],
+      "support_ids": ["B01"],
+      "defects": []
+    },
+    {
+      "id": "B04",
+      "center": { "x": 0.0, "y": 0.0, "z": 1.3 },
+      "dimensions_m": [1.0, 1.0, 0.6],
+      "support_ids": ["B02", "B03"],
+      "defects": [
+        { "type": "spalling", "severity": "MEDIUM" }
+      ]
+    },
+    {
+      "id": "B05",
+      "center": { "x": 0.0, "y": 1.4, "z": 0.45 },
+      "dimensions_m": [1.0, 0.8, 0.9],
+      "support_ids": ["ground"],
+      "defects": [
+        { "type": "unknown_condition", "severity": "HIGH" }
+      ]
+    }
+  ]
+}
