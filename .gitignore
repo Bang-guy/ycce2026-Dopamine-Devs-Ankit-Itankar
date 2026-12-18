@@ -18,8 +18,13 @@ build/
 
 # Database & local data
 *.db
+*.db-shm
+*.db-wal
 *.sqlite
 *.sqlite3
+data/subsurface.db*
+data/uploads/
+.pytest_cache/
 
 # OS & Editor
 .DS_Store
