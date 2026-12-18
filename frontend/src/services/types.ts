@@ -218,3 +218,22 @@ export interface MissionReportResponse {
   routes: RoutePlanResponse | null;
   markdown: string;
 }
+
+export type ArtifactType = "signal" | "rubble";
+
+export interface UploadedArtifactResponse {
+  id: number;
+  mission_id: string;
+  artifact_type: ArtifactType;
+  filename: string;
+  stored_path: string;
+  size_bytes: number;
+  sha256: string;
+  created_at: string;
+}
+
+export interface UploadedArtifactListResponse {
+  mission_id: string;
+  count: number;
+  artifacts: UploadedArtifactResponse[];
+}

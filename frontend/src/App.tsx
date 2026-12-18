@@ -19,6 +19,7 @@ import type {
   RoutePlanResponse,
   ShoringResponse,
   StructureAnalysisResponse,
+  UploadedArtifactResponse,
 } from "./services/types";
 import { useMissionSync } from "./services/ws";
 
@@ -36,6 +37,7 @@ export function App() {
   const [structure, setStructure] = useState<StructureAnalysisResponse | null>(null);
   const [shoring, setShoring] = useState<ShoringResponse | null>(null);
   const [routes, setRoutes] = useState<RoutePlanResponse | null>(null);
+  const [artifacts, setArtifacts] = useState<UploadedArtifactResponse[]>([]);
   const [routeError, setRouteError] = useState<string | null>(null);
 
   const refreshSystem = useCallback(async () => {
@@ -71,19 +73,22 @@ export function App() {
       setStructure(null);
       setShoring(null);
       setRoutes(null);
+      setArtifacts([]);
       return;
     }
     try {
-      const [det, str, sh, rts] = await Promise.all([
+      const [det, str, sh, rts, arts] = await Promise.all([
         rescueApi.getDetectionResults(missionId),
         rescueApi.getStructureResults(missionId),
         rescueApi.getShoringResults(missionId),
         rescueApi.getRoutes(missionId),
+        rescueApi.listArtifacts(missionId),
       ]);
       setDetection(det);
       setStructure(str);
       setShoring(sh);
       setRoutes(rts);
+      setArtifacts(arts.artifacts);
       setRouteError(null);
     } catch {
       // Errors on individual polling handled via health banner
@@ -107,7 +112,8 @@ export function App() {
       (evt.event === "route_updated" ||
         evt.event === "detection_updated" ||
         evt.event === "structure_updated" ||
-        evt.event === "shoring_updated")
+        evt.event === "shoring_updated" ||
+        evt.event === "artifact_uploaded")
     ) {
       void loadMissionData(selectedMissionId);
     }
@@ -218,7 +224,12 @@ export function App() {
       )}
 
       {section === "detection" && (
-        <DetectionPage mission={selectedMission} detection={detection} />
+        <DetectionPage
+          mission={selectedMission}
+          detection={detection}
+          artifacts={artifacts}
+          onRefreshArtifacts={() => loadMissionData(selectedMissionId)}
+        />
       )}
 
       {section === "structural" && (
@@ -228,6 +239,8 @@ export function App() {
           structure={structure}
           shoring={shoring}
           routes={routes}
+          artifacts={artifacts}
+          onRefreshArtifacts={() => loadMissionData(selectedMissionId)}
         />
       )}
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AlertTriangle, Box, ShieldCheck } from "lucide-react";
 
 import { RescueScene3D } from "../3d-viewer/RescueScene3D";
+import { ArtifactUploadPanel } from "../components/ArtifactUploadPanel";
 import { StatusBadge } from "../components/StatusBadge";
 import type {
   BlockClassification,
@@ -10,6 +11,7 @@ import type {
   RoutePlanResponse,
   ShoringResponse,
   StructureAnalysisResponse,
+  UploadedArtifactResponse,
 } from "../services/types";
 
 interface StructuralPageProps {
@@ -18,6 +20,8 @@ interface StructuralPageProps {
   structure: StructureAnalysisResponse | null;
   shoring: ShoringResponse | null;
   routes: RoutePlanResponse | null;
+  artifacts: UploadedArtifactResponse[];
+  onRefreshArtifacts: () => Promise<void>;
 }
 
 export function StructuralPage({
@@ -26,6 +30,8 @@ export function StructuralPage({
   structure,
   shoring,
   routes,
+  artifacts,
+  onRefreshArtifacts,
 }: StructuralPageProps) {
   const [filter, setFilter] = useState<"ALL" | BlockClassification>("ALL");
 
@@ -40,6 +46,15 @@ export function StructuralPage({
   if (!structure) {
     return (
       <div className="space-y-4">
+        <ArtifactUploadPanel
+          missionId={mission.mission_id}
+          artifactType="rubble"
+          title="3D Rubble Scene Files (PC 3 Input)"
+          accept=".json,.obj,.ply,.stl,.glb"
+          artifacts={artifacts}
+          onUploaded={onRefreshArtifacts}
+        />
+
         <section className="rounded-lg border border-amber-500/40 bg-slate-900/70 p-6 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -78,6 +93,15 @@ export function StructuralPage({
 
   return (
     <div className="space-y-4">
+      <ArtifactUploadPanel
+        missionId={mission.mission_id}
+        artifactType="rubble"
+        title="3D Rubble Scene Files (PC 3 Input)"
+        accept=".json,.obj,.ply,.stl,.glb"
+        artifacts={artifacts}
+        onUploaded={onRefreshArtifacts}
+      />
+
       <RescueScene3D
         detection={detection}
         structure={structure}

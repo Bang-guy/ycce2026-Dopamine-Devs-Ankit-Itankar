@@ -19,6 +19,7 @@ from backend.routes.health import router as health_router
 from backend.routes.missions import router as missions_router
 from backend.routes.routing import router as routing_router
 from backend.routes.sync import router as sync_router
+from backend.routes.uploads import router as uploads_router
 
 
 def create_app(custom_settings: Settings | None = None) -> FastAPI:
@@ -87,6 +88,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     app.include_router(routing_router, prefix="/api")
     app.include_router(dashboard_data_router, prefix="/api")
     app.include_router(sync_router, prefix="/api")
+    app.include_router(uploads_router, prefix="/api")
 
     # Serve built PWA frontend from PC 1 (:8000) when available for single-port offline LAN access
     frontend_dist = Path(BASE_DIR) / "frontend" / "dist"

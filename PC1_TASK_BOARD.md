@@ -38,7 +38,7 @@
 | BCK-03 | Mission Control endpoints | `GET/POST /api/mission`, `GET/PATCH /api/mission/{id}`, `POST /devices` | Critical | BCK-01, DB-02 | 1.0h | `backend/routes/missions.py`, `mission_service.py` | CRUD + 404/409 handling verified via `pytest` | Completed |
 | BCK-04 | Global error handling | Standardized JSON error envelopes (`detail`, `error_code`, `timestamp`) for validation/HTTP errors | High | BCK-01 | 0.5h | Exception handlers in `backend/main.py` | 422/404/502 responses match `PC1_API_CONTRACTS.md` | Completed |
 | BCK-05 | 3D Safe Route Planner | `POST/GET /api/routes` using 3D grid A* avoiding `RED` blocks and flagging incomplete geometry | High | BCK-01, DB-02 | 2.0h | `backend/routes/routing.py`, `route_planner.py` | Never routes through `RED` bounding boxes | Completed |
-| BCK-06 | File upload validation | Safe upload endpoint preserving original sensor/rubble files with SHA-256 & size/type checks | High | BCK-01, DB-02 | 1.0h | `backend/routes/uploads.py` | Rejects invalid extensions/empty files; stores metadata in SQLite | Not Started |
+| BCK-06 | File upload validation | Safe upload endpoint preserving original sensor/rubble files with SHA-256 & size/type checks | High | BCK-01, DB-02 | 1.0h | `backend/routes/uploads.py` | Rejects invalid extensions/empty files; stores metadata in SQLite | Completed |
 | BCK-07 | Shared Pydantic contracts | Envelope, mission, detection, structural, routing, assistant schemas | Critical | FND-03 | 1.0h | `backend/schemas/*.py` | All models validate sample payloads in `pytest` | Completed |
 
 ---
@@ -110,7 +110,7 @@
 | Task ID | Task Name | Description | Priority | Dependencies | Est. Effort | Expected Output | Acceptance Criteria | Status |
 |---|---|---|---|---|---|---|---|---|
 | TST-01 | Backend automated test suite | Expand `pytest` for uploads, route planner, WS sync, error handling, engine timeout | Critical | BCK-04..06, INT-04 | 2.0h | `tests/test_milestone*.py` | 100% pass rate on `pytest` | Not Started |
-| TST-02 | Frontend build & UI tests | TypeScript strict check (`tsc --noEmit`), production `vite build`, smoke UI tests | High | DSH-01..04, VIS-01..04 | 1.5h | Passing build & test log | Zero TS/build errors | Not Started |
+| TST-02 | Frontend build & UI tests | TypeScript strict check (`tsc --noEmit`), production `vite build`, smoke UI tests | High | DSH-01..04, VIS-01..04 | 1.5h | Passing build & test log | Zero TS/build errors | Completed |
 | TST-03 | Live 3-PC integration QA | Test PC 1 + PC 2 + PC 3 over LAN Wi-Fi router; record results | Critical | INT-02, INT-03, NET-02 | 2.0h | `reports/INTEGRATION_TEST_REPORT.md` | All observed passes/failures logged honestly | Blocked |
 | TST-04 | Offline & Airplane-Mode QA | Disconnect internet/router WAN; test PC 1 + mobile browser + disconnect recovery | Critical | NET-03, MOB-02 | 1.5h | `reports/OFFLINE_TEST_REPORT.md` | Full workflow completes with zero internet | Not Started |
 

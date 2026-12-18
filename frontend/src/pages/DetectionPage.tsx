@@ -1,14 +1,26 @@
 import { Activity, AlertTriangle, Radio } from "lucide-react";
 
+import { ArtifactUploadPanel } from "../components/ArtifactUploadPanel";
 import { StatusBadge } from "../components/StatusBadge";
-import type { DetectionResultResponse, MissionResponse } from "../services/types";
+import type {
+  DetectionResultResponse,
+  MissionResponse,
+  UploadedArtifactResponse,
+} from "../services/types";
 
 interface DetectionPageProps {
   mission: MissionResponse | null;
   detection: DetectionResultResponse | null;
+  artifacts: UploadedArtifactResponse[];
+  onRefreshArtifacts: () => Promise<void>;
 }
 
-export function DetectionPage({ mission, detection }: DetectionPageProps) {
+export function DetectionPage({
+  mission,
+  detection,
+  artifacts,
+  onRefreshArtifacts,
+}: DetectionPageProps) {
   if (!mission) {
     return (
       <div className="rounded-lg border border-amber-500/40 bg-slate-900/70 p-6 text-sm text-slate-300">
@@ -19,23 +31,34 @@ export function DetectionPage({ mission, detection }: DetectionPageProps) {
 
   if (!detection) {
     return (
-      <section className="rounded-lg border border-amber-500/40 bg-slate-900/70 p-6 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-5 w-5 text-amber-400" />
-            <h2 className="text-base font-semibold text-slate-100">
-              Life Detection Console — {mission.mission_id}
-            </h2>
+      <div className="space-y-4">
+        <ArtifactUploadPanel
+          missionId={mission.mission_id}
+          artifactType="signal"
+          title="Sensor Waveform Recordings (PC 2 Input)"
+          accept=".csv,.wav,.json"
+          artifacts={artifacts}
+          onUploaded={onRefreshArtifacts}
+        />
+
+        <section className="rounded-lg border border-amber-500/40 bg-slate-900/70 p-6 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-400" />
+              <h2 className="text-base font-semibold text-slate-100">
+                Life Detection Console — {mission.mission_id}
+              </h2>
+            </div>
+            <StatusBadge tone="AMBER" label="NO PC 2 DATA RECORDED" />
           </div>
-          <StatusBadge tone="AMBER" label="NO PC 2 DATA RECORDED" />
-        </div>
-        <p className="text-sm text-slate-300">
-          No waveform localization results from <strong>PC 2 (Life Detection Engine)</strong> are stored for this mission yet. Live integration is scheduled for Milestone 6 once PC 2 confirms the proposed API contract in <code className="text-sky-300">PC1_API_CONTRACTS.md</code>.
-        </p>
-        <p className="text-xs text-slate-400">
-          Operational rule: Absence of a signal never confirms zero survivors; absence of an error never implies safety.
-        </p>
-      </section>
+          <p className="text-sm text-slate-300">
+            No waveform localization results from <strong>PC 2 (Life Detection Engine)</strong> are stored for this mission yet. Live integration is scheduled for Milestone 6 once PC 2 confirms the proposed API contract in <code className="text-sky-300">PC1_API_CONTRACTS.md</code>.
+          </p>
+          <p className="text-xs text-slate-400">
+            Operational rule: Absence of a signal never confirms zero survivors; absence of an error never implies safety.
+          </p>
+        </section>
+      </div>
     );
   }
 
@@ -43,6 +66,14 @@ export function DetectionPage({ mission, detection }: DetectionPageProps) {
 
   return (
     <div className="space-y-4">
+      <ArtifactUploadPanel
+        missionId={mission.mission_id}
+        artifactType="signal"
+        title="Sensor Waveform Recordings (PC 2 Input)"
+        accept=".csv,.wav,.json"
+        artifacts={artifacts}
+        onUploaded={onRefreshArtifacts}
+      />
       <section className="rounded-lg border border-slate-800 bg-slate-900/70 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">

@@ -1,4 +1,5 @@
 import type {
+  ArtifactType,
   DetectionResultResponse,
   HealthResponse,
   MissionCreate,
@@ -10,6 +11,8 @@ import type {
   RoutePlanResponse,
   ShoringResponse,
   StructureAnalysisResponse,
+  UploadedArtifactListResponse,
+  UploadedArtifactResponse,
 } from "./types";
 
 export class ApiError extends Error {
@@ -137,4 +140,35 @@ export const rescueApi = {
     requestJson<MissionReportResponse>(
       `/api/reports/${encodeURIComponent(missionId)}`
     ),
+
+  listArtifacts: (missionId: string) =>
+    requestJson<UploadedArtifactListResponse>(
+      `/api/uploads/${encodeURIComponent(missionId)}`
+    ),
+
+  uploadArtifact: async (
+    missionId: string,
+    artifactType: ArtifactType,
+    file: File
+  ): Promise<UploadedArtifactResponse> => {
+    const form = new FormData();
+    form.append("artifact_type", artifactType);
+    form.append("file", file);
+
+    const response = await fetch(`/api/uploads/${encodeURIComponent(missionId)}`, {
+      method: "POST",
+      body: form,
+    });
+    if (!response.ok) {
+      let detail = `HTTP ${response.status}`;
+      try {
+        const body = (await response.json()) as { detail?: string };
+        if (body.detail) detail = body.detail;
+      } catch {
+        // Ignore parse failure
+      }
+      throw new ApiError(response.status, detail);
+    }
+    return (await response.json()) as UploadedArtifactResponse;
+  },
 };
