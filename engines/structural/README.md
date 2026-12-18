@@ -2,12 +2,22 @@
 
 ## Run locally
 
+Run these commands from the repository root in PowerShell. Create the virtual
+environment once; the environment directory is ignored by Git.
+
 ```powershell
-py -m pip install -r engines/structural/requirements.txt
-py -m uvicorn engines.structural.api:app --host 0.0.0.0 --port 8002
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r .\engines\structural\requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn engines.structural.api:app --host 0.0.0.0 --port 8002
 ```
 
 Open `http://localhost:8002/docs` for the offline API documentation.
+
+Run the structural API tests with:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest .\tests\test_structural_api.py -q
+```
 
 ## Provided endpoints
 
