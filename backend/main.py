@@ -4,18 +4,21 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
-from backend.config import Settings, get_settings
+from backend.config import BASE_DIR, Settings, get_settings
 from backend.database.db import create_session_factory, create_sqlite_engine, init_db
 from backend.routes.dashboard_data import router as dashboard_data_router
 from backend.routes.health import router as health_router
 from backend.routes.missions import router as missions_router
 from backend.routes.routing import router as routing_router
+from backend.routes.sync import router as sync_router
 
 
 def create_app(custom_settings: Settings | None = None) -> FastAPI:
@@ -83,6 +86,13 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     app.include_router(missions_router, prefix="/api")
     app.include_router(routing_router, prefix="/api")
     app.include_router(dashboard_data_router, prefix="/api")
+    app.include_router(sync_router, prefix="/api")
+
+    # Serve built PWA frontend from PC 1 (:8000) when available for single-port offline LAN access
+    frontend_dist = Path(BASE_DIR) / "frontend" / "dist"
+    if frontend_dist.is_dir():
+        app.mount("/", StaticFiles(directory=str(frontend_dist), html=True), name="frontend-pwa")
+
     return app
 
 

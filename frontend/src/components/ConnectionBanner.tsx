@@ -1,12 +1,14 @@
 import { RefreshCw, ServerCrash, Wifi } from "lucide-react";
 
 import type { HealthResponse } from "../services/types";
+import type { SyncState } from "../services/ws";
 import { StatusBadge } from "./StatusBadge";
 
 interface ConnectionBannerProps {
   health: HealthResponse | null;
   error: string | null;
   loading: boolean;
+  syncState: SyncState;
   onRefresh: () => void;
 }
 
@@ -14,6 +16,7 @@ export function ConnectionBanner({
   health,
   error,
   loading,
+  syncState,
   onRefresh,
 }: ConnectionBannerProps) {
   const pc1Online = health !== null && error === null;
@@ -92,6 +95,20 @@ export function ConnectionBanner({
                       ? "CONNECTED"
                       : "OFFLINE"
                 }
+              />
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-400">LAN Sync:</span>
+              <StatusBadge
+                tone={
+                  syncState === "connected"
+                    ? "GREEN"
+                    : syncState === "connecting"
+                      ? "BLUE"
+                      : "AMBER"
+                }
+                label={syncState.toUpperCase()}
               />
             </div>
           </>

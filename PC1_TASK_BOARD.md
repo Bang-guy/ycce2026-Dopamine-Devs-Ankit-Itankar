@@ -90,9 +90,9 @@
 
 | Task ID | Task Name | Description | Priority | Dependencies | Est. Effort | Expected Output | Acceptance Criteria | Status |
 |---|---|---|---|---|---|---|---|---|
-| NET-01 | WebSocket `/api/sync` hub | Broadcast mission/detection/structural/route updates to all LAN browsers | High | BCK-01 | 1.5h | `backend/routes/sync.py`, `ws_manager.py` | Multi-tab/device updates appear within 1s | Not Started |
-| NET-02 | LAN bind & firewall setup | Configure `0.0.0.0:8000`, frontend production serve on PC 1, Windows Firewall rules documented | Critical | FE-01, BCK-01 | 1.0h | `docs/setup.md`, startup script | Second device on Wi-Fi LAN loads app & API | Not Started |
-| NET-03 | Zero-internet audit | Verify zero CDN fonts/scripts/external calls in frontend & backend | Critical | FE-02, VIS-01 | 1.0h | Local assets only | Network tab shows 0 external requests in Airplane Mode | Not Started |
+| NET-01 | WebSocket `/api/sync` hub | Broadcast mission/detection/structural/route updates to all LAN browsers | High | BCK-01 | 1.5h | `backend/routes/sync.py`, `ws_manager.py` | Multi-tab/device updates appear within 1s | Completed |
+| NET-02 | LAN bind & firewall setup | Configure `0.0.0.0:8000`, frontend production serve on PC 1, Windows Firewall rules documented | Critical | FE-01, BCK-01 | 1.0h | `docs/setup.md`, startup script | Second device on Wi-Fi LAN loads app & API | Completed |
+| NET-03 | Zero-internet audit | Verify zero CDN fonts/scripts/external calls in frontend & backend | Critical | FE-02, VIS-01 | 1.0h | Local assets only | Network tab shows 0 external requests in Airplane Mode | Completed |
 
 ---
 
@@ -100,8 +100,8 @@
 
 | Task ID | Task Name | Description | Priority | Dependencies | Est. Effort | Expected Output | Acceptance Criteria | Status |
 |---|---|---|---|---|---|---|---|---|
-| MOB-01 | Responsive mobile layout | Touch-friendly tabs, collapsible 3D/list split, readable risk cards on 360px+ viewports | High | DSH-01..04 | 1.5h | Responsive Tailwind styles | Clean layout at 375x812 and tablet widths | Not Started |
-| MOB-02 | PWA manifest & service worker | Configure `vite-plugin-pwa` for installable local shell with honest live-server banner | Medium | FE-01, NET-03 | 1.0h | Manifest + SW registration | Offline UI shell loads; shows disconnected banner when server down | Not Started |
+| MOB-01 | Responsive mobile layout | Touch-friendly tabs, collapsible 3D/list split, readable risk cards on 360px+ viewports | High | DSH-01..04 | 1.5h | Responsive Tailwind styles | Clean layout at 375x812 and tablet widths | Completed |
+| MOB-02 | PWA manifest & service worker | Configure manifest + service worker for installable local shell with honest live-server banner | Medium | FE-01, NET-03 | 1.0h | Manifest + SW registration | Offline UI shell loads; shows disconnected banner when server down | Completed |
 
 ---
 
@@ -120,6 +120,6 @@
 
 | Task ID | Task Name | Description | Priority | Dependencies | Est. Effort | Expected Output | Acceptance Criteria | Status |
 |---|---|---|---|---|---|---|---|---|
-| DEP-01 | Offline startup scripts | PowerShell scripts to start backend + built frontend on LAN with 1 command | High | NET-02 | 0.5h | `scripts/start_pc1.ps1` | Clean startup in <10s without internet | Not Started |
+| DEP-01 | Offline startup scripts | PowerShell scripts to start backend + built frontend on LAN with 1 command | High | NET-02 | 0.5h | `scripts/start_pc1.ps1` | Clean startup in <10s without internet | Completed |
 | DEP-02 | Demo scenario & blind run prep | Prepare end-to-end demo runbook covering Mission -> Detection -> Structure -> Shoring -> Route | Critical | TST-03, TST-04 | 1.5h | `docs/demo_runbook.md` | Rehearsed end-to-end without manual DB edits | Not Started |
 | DEP-03 | Final system evaluation report | Consolidate PC 1, PC 2, and PC 3 observed metrics & limitations into final report | Critical | TST-03, TST-04 | 1.5h | `reports/EVAL_REPORT.md` | Accurate metrics, limitations, and safety caveats documented | Not Started |

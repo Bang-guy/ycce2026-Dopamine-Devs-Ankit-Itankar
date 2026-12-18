@@ -20,6 +20,7 @@ import type {
   ShoringResponse,
   StructureAnalysisResponse,
 } from "./services/types";
+import { useMissionSync } from "./services/ws";
 
 export function App() {
   const [section, setSection] = useState<NavSection>("overview");
@@ -96,6 +97,21 @@ export function App() {
   useEffect(() => {
     void loadMissionData(selectedMissionId);
   }, [selectedMissionId, loadMissionData]);
+
+  const syncState = useMissionSync(selectedMissionId ?? "*", (evt) => {
+    if (evt.event === "mission_updated") {
+      void refreshSystem();
+    } else if (
+      evt.mission_id &&
+      evt.mission_id === selectedMissionId &&
+      (evt.event === "route_updated" ||
+        evt.event === "detection_updated" ||
+        evt.event === "structure_updated" ||
+        evt.event === "shoring_updated")
+    ) {
+      void loadMissionData(selectedMissionId);
+    }
+  });
 
   const handleCreateMission = async (payload: MissionCreate) => {
     setMissionError(null);
@@ -179,6 +195,7 @@ export function App() {
             health={health}
             error={healthError}
             loading={healthLoading}
+            syncState={syncState}
             onRefresh={() => void refreshSystem()}
           />
           <SafetyDisclaimer />

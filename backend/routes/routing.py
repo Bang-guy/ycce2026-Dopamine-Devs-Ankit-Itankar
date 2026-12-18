@@ -8,17 +8,20 @@ from sqlalchemy.orm import Session
 from backend.dependencies import get_db
 from backend.schemas.routing import RoutePlanRequest, RoutePlanResponse
 from backend.services import route_planner
+from backend.services.ws_manager import ws_manager
 
 router = APIRouter(prefix="/routes", tags=["routing"])
 
 
 @router.post("", response_model=RoutePlanResponse, status_code=status.HTTP_201_CREATED)
-def compute_rescue_route(
+async def compute_rescue_route(
     payload: RoutePlanRequest,
     db: Session = Depends(get_db),
 ) -> RoutePlanResponse:
     """Compute and persist a 3D safe rescue route avoiding RED structural blocks."""
-    return route_planner.plan_and_store_route(db, payload)
+    result = route_planner.plan_and_store_route(db, payload)
+    await ws_manager.broadcast("route_updated", payload.mission_id, {"route_count": len(result.routes)})
+    return result
 
 
 @router.get("", response_model=RoutePlanResponse)

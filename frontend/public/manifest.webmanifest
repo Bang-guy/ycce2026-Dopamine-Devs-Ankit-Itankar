@@ -1,0 +1,17 @@
+{
+  "name": "SUB-SURFACE Central Rescue OS",
+  "short_name": "SUB-SURFACE",
+  "description": "Offline-first disaster rescue operating system (PC 1 LAN Console)",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

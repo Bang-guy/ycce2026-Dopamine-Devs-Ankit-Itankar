@@ -15,6 +15,7 @@ from backend.schemas.mission import (
     MissionUpdate,
 )
 from backend.services import mission_service
+from backend.services.ws_manager import ws_manager
 
 router = APIRouter(prefix="/mission", tags=["missions"])
 
@@ -27,12 +28,14 @@ def list_missions(db: Session = Depends(get_db)) -> MissionListResponse:
 
 
 @router.post("", response_model=MissionResponse, status_code=status.HTTP_201_CREATED)
-def create_mission(
+async def create_mission(
     payload: MissionCreate,
     db: Session = Depends(get_db),
 ) -> MissionResponse:
     """Create a new rescue mission."""
-    return mission_service.create_mission(db, payload)
+    created = mission_service.create_mission(db, payload)
+    await ws_manager.broadcast("mission_updated", created.mission_id, {"action": "created"})
+    return created
 
 
 @router.get("/{mission_id}", response_model=MissionResponse)
@@ -42,19 +45,26 @@ def get_mission(mission_id: str, db: Session = Depends(get_db)) -> MissionRespon
 
 
 @router.patch("/{mission_id}", response_model=MissionResponse)
-def update_mission(
+async def update_mission(
     mission_id: str,
     payload: MissionUpdate,
     db: Session = Depends(get_db),
 ) -> MissionResponse:
     """Update mission metadata or status."""
-    return mission_service.update_mission(db, mission_id, payload)
+    updated = mission_service.update_mission(db, mission_id, payload)
+    await ws_manager.broadcast(
+        "mission_updated",
+        mission_id,
+        {"action": "updated", "status": updated.status.value},
+    )
+    return updated
 
 
 @router.delete("/{mission_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_mission(mission_id: str, db: Session = Depends(get_db)) -> None:
+async def delete_mission(mission_id: str, db: Session = Depends(get_db)) -> None:
     """Delete a rescue mission and its persisted child records."""
     mission_service.delete_mission(db, mission_id)
+    await ws_manager.broadcast("mission_updated", mission_id, {"action": "deleted"})
 
 
 @router.post(
