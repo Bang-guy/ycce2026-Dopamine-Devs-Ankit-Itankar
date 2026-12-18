@@ -53,3 +53,9 @@ elastic, two-dimensional OpenSeesPy cantilever benchmark. It uses SI units and a
 downward point load; its result is tested against the Euler-Bernoulli cantilever
 tip-deflection equation. This benchmark verifies the solver installation and units.
 It is not a rubble model and must not be used to infer rescue safety or Factor of Safety.
+
+`simulate_midspan_support_removal` compares the displacement of a simply supported
+elastic beam before and after its midspan support is removed. The test uses a 200 kg
+equivalent vertical load and checks the unsupported beam against the analytical
+simply-supported beam solution. This is a controlled support-removal surrogate only;
+it does not represent a concrete block, rubble contact, or rescue recommendation.
