@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { RubbleViewer } from './components/RubbleViewer'
+import { RubbleViewer } from './taniya-components/taniya-RubbleViewer'
 import {
   analyzeRemovals,
   loadScenario,
-} from './services/structuralApi'
+} from './taniya-services/taniya-structuralApi'
 import type {
   BlockRemovalOutcome,
   BlockRemovalAnalysisResponse,
   RubbleScene,
-} from './types'
-import './App.css'
+} from './taniya-types'
+import './taniya-App.css'
 
 const SCENE_ID = 'synthetic_rubble_01'
 const EMPTY_REMOVALS: BlockRemovalOutcome[] = []
