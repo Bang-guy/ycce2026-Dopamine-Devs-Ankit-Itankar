@@ -56,7 +56,7 @@ class DetectionResultResponse(ResponseEnvelope):
     detected: bool
     coordinates: Optional[Point3D] = None
     uncertainty_radius_m: Optional[float] = Field(default=None, ge=0)
-    confidence: float = Field(..., ge=0.0, le=1.0)
+    confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0)
     localization_error_m: Optional[float] = Field(default=None, ge=0)
     signal_type: SignalType
     decoy_rejected: bool
