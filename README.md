@@ -343,7 +343,7 @@ Heavy computations are performed by the local server rather than resource-constr
 ```text
 SUB-SURFACE/
 │
-├── frontend/
+├── taniya-frontend/
 │   ├── src/
 │   │   ├── components/
 │   │   ├── pages/

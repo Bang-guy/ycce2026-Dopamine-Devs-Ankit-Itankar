@@ -15,7 +15,7 @@ Start the PC 3 API from the repository root:
 In another PowerShell window:
 
 ```powershell
-Set-Location .\frontend
+Set-Location .\taniya-frontend
 npm install
 $env:VITE_STRUCTURAL_API_TARGET = "http://127.0.0.1:8002"
 npm run dev
