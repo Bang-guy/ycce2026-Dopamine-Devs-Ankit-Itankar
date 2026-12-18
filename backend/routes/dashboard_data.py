@@ -196,6 +196,10 @@ def generate_local_mission_report(
                 f"- **Keystones (> 5 cm displacement):** {', '.join(keystones) if keystones else 'None identified'}",
                 f"- **Incomplete Geometry:** {structural.incomplete_geometry}",
                 f"- **Method:** {structural.calculation_method}",
+                *[
+                    f"  - `{b.block_id}`: {b.classification.value} | disp={b.displacement_cm if b.displacement_cm is not None else 'N/A'} cm | keystone={b.keystone}"
+                    for b in structural.blocks
+                ],
             ]
         )
     if shoring is not None:

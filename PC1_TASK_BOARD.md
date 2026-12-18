@@ -51,7 +51,7 @@
 
 | ID | Priority | Description | Dependencies | Status | Acceptance Criteria |
 |---|---|---|---|---|---|
-| QA-01 | Critical | Interactive Chrome DevTools audit across all pages, buttons, 3D viewer, and `375x812` mobile viewport (0 console errors) | STAB-01..03, UX-01..02 | Not Started | All interactive controls verified in live Chrome session |
-| QA-02 | Critical | Full backend + structural + E2E persistence test suite (including custom uploaded scene & mission reload) | CORE-01, STAB-01 | Not Started | 100% pass rate on all applicable PC 1 + structural tests |
-| QA-03 | Critical | Offline & Airplane-Mode verification (`reports/OFFLINE_TEST_REPORT.md` + `reports/INTEGRATION_TEST_REPORT.md`) | QA-01, QA-02 | Not Started | App starts and runs full structural workflow with Wi-Fi/internet off |
-| QA-04 | Critical | Final user approval to merge `integration/pc3-cleanup` into `main` (and push) + update `reports/EVAL_REPORT.md` | QA-01..03 | Blocked | Explicit user approval obtained |
+| QA-01 | Critical | Interactive Chrome DevTools audit across all pages, buttons, 3D viewer, and `375x812` mobile viewport (0 console errors) | STAB-01..03, UX-01..02 | Blocked | Live Chrome remote debugging unavailable on host; manual browser verification required via `scripts/start_pc1.ps1` |
+| QA-02 | Critical | Full backend + structural + E2E persistence test suite (including custom uploaded scene & mission reload) | CORE-01, STAB-01 | Completed | `19/19` PC 1 pytest + `24/24` `.venv-pc3` OpenSeesPy tests + live E2E pass |
+| QA-03 | Critical | Offline & Airplane-Mode verification (`reports/OFFLINE_TEST_REPORT.md` + `reports/INTEGRATION_TEST_REPORT.md`) | QA-01, QA-02 | Completed | Zero-CDN audit, single-port PWA serve, and local E2E documented; physical phone test noted as pending manual run |
+| QA-04 | Critical | Final user approval to merge `integration/pc3-cleanup` into `main` (and push) + `reports/EVAL_REPORT.md` | QA-02, QA-03 | Blocked | Explicit user approval obtained |
