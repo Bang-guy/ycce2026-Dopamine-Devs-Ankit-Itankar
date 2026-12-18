@@ -130,6 +130,28 @@ export const rescueApi = {
       }),
     }),
 
+  evaluateShoring: (
+    missionId: string,
+    targetBlockId: string,
+    position: { x: number; y: number; z: number },
+    capacityKn = 45,
+    loadKg = 200
+  ) =>
+    requestJson<ShoringResponse>("/api/structure/shoring", {
+      method: "POST",
+      body: JSON.stringify({
+        mission_id: missionId,
+        load_kg: loadKg,
+        proposed_locations: [
+          {
+            shoring_id: targetBlockId,
+            position,
+            capacity_kn: capacityKn,
+          },
+        ],
+      }),
+    }),
+
   getShoringResults: (missionId: string) =>
     getOptional<ShoringResponse>(
       `/api/structure/shoring?mission_id=${encodeURIComponent(missionId)}`

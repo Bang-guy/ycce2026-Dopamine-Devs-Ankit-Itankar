@@ -21,6 +21,7 @@ from backend.schemas.common import Dimensions3D, Point3D, SourceMode
 from backend.schemas.structural import (
     BlockClassification,
     DefectInfo,
+    EntryHole,
     RubbleBlock,
     ShoringRequest,
     ShoringResponse,
@@ -52,10 +53,17 @@ class _PC3RubbleBlock(BaseModel):
     residual_bearing_capacity_kpa: Optional[float] = None
 
 
+class _PC3EntryHole(BaseModel):
+    hole_id: str
+    position: _PC3Point3D
+    clearance_m: float
+
+
 class _PC3RubbleScene(BaseModel):
     mission_id: str
     scene_id: str
     blocks: list[_PC3RubbleBlock]
+    entry_holes: list[_PC3EntryHole] = Field(default_factory=list)
 
 
 class _PC3BlockRemovalOutcome(BaseModel):
@@ -97,6 +105,9 @@ class _PC3ShoringResponse(BaseModel):
     scene_id: str
     status: Literal["EVALUATED", "INCOMPLETE"]
     recommended_configuration_id: Optional[str] = None
+    computed_factor_of_safety: Optional[float] = None
+    load_kg: float = 200.0
+    meets_target_fos: bool = False
     caveats: list[str] = Field(default_factory=list)
 
 
@@ -319,6 +330,14 @@ class PC3Gateway:
             )
 
         merged_limitations = list(dict.fromkeys(removals.caveats + analysis.caveats))
+        entry_holes = [
+            EntryHole(
+                hole_id=eh.hole_id,
+                position=Point3D(x=eh.position.x, y=eh.position.y, z=eh.position.z),
+                clearance_m=eh.clearance_m,
+            )
+            for eh in scene.entry_holes
+        ]
 
         result = StructureAnalysisResponse(
             mission_id=payload.mission_id,
@@ -327,9 +346,9 @@ class PC3Gateway:
             warnings=warnings,
             incomplete_geometry=incomplete,
             blocks=blocks,
-            entry_holes=[],
+            entry_holes=entry_holes,
             calculation_method=(
-                "PC 3 OpenSeesPy 1D vertical linear spring-network surrogate "
+                "PC 3 1D vertical linear spring-network surrogate with defect stiffness downgrade "
                 f"({removals.analysis_model})"
             ),
             assumptions=[
@@ -366,6 +385,7 @@ class PC3Gateway:
                 "positions": [loc.position.model_dump()],
                 "factor_of_safety": None,
                 "bearing_capacity_kpa": None,
+                "capacity_kn": loc.capacity_kn,
             }
             for loc in payload.proposed_locations
         ]
@@ -378,6 +398,7 @@ class PC3Gateway:
                 json_body={
                     "mission_id": payload.mission_id,
                     "scene_id": "synthetic_rubble_01",
+                    "load_kg": payload.load_kg,
                     "configurations": pc3_configs,
                 },
             )
@@ -389,9 +410,16 @@ class PC3Gateway:
                     detail=f"Invalid shoring response schema from PC 3: {exc}",
                 ) from exc
 
-        warnings = [
-            "PC 3 shoring endpoint currently ranks externally supplied Factor of Safety values and does not yet simulate shoring props or compute FoS from mechanics."
-        ]
+        computed_fos = pc3_resp.computed_factor_of_safety or 0.0
+        warnings: list[str] = []
+        if pc3_resp.computed_factor_of_safety is None:
+            warnings.append(
+                "No shoring prop configurations with capacity_kn were evaluated; Factor of Safety is unavailable."
+            )
+        elif not pc3_resp.meets_target_fos:
+            warnings.append(
+                f"Computed Factor of Safety ({computed_fos:.2f}) is below target 2.0 under {payload.load_kg:.1f} kg rescuer load."
+            )
 
         result = ShoringResponse(
             mission_id=payload.mission_id,
@@ -400,10 +428,10 @@ class PC3Gateway:
             warnings=warnings,
             recommended=pc3_resp.recommended_configuration_id is not None,
             locations=payload.proposed_locations,
-            factor_of_safety=0.0,
+            factor_of_safety=computed_fos,
             load_kg=payload.load_kg,
-            meets_target_fos=False,
-            calculation_method="PC 3 shoring ranking endpoint (FoS computation pending on PC 3)",
+            meets_target_fos=pc3_resp.meets_target_fos,
+            calculation_method="PC 3 static equilibrium FoS (tributary dead load + rescuer load, defect-reduced)",
             assumptions=[f"Target rescuer load: {payload.load_kg} kg; target FoS >= 2.0"],
             limitations=pc3_resp.caveats,
         )

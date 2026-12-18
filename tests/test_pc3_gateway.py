@@ -231,3 +231,63 @@ def test_pc3_gateway_handles_timeout_and_shoring_incomplete(tmp_path: Path) -> N
     assert shoring.recommended is False
     assert shoring.meets_target_fos is False
     assert shoring.factor_of_safety == 0.0
+
+
+def test_live_gateway_against_structural_engine_asgi_and_pybullet(tmp_path: Path) -> None:
+    from backend.schemas.common import Point3D
+    from backend.schemas.structural import ShoringLocation
+    from engines.structural.api import app as structural_app
+
+    settings = Settings(
+        db_path=tmp_path / "test_live_asgi.db",
+        upload_dir=tmp_path / "uploads",
+        pc3_mode="remote",
+        pc3_base_url="http://pc3.local:8002",
+    )
+    app = create_app(settings)
+    with TestClient(app) as client:
+        mid = client.post(
+            "/api/mission",
+            json={"title": "Live Structural Integration", "location": "Zone S"},
+        ).json()["mission_id"]
+
+    gw = PC3Gateway(
+        settings=settings,
+        transport=httpx.ASGITransport(app=structural_app),
+    )
+    with app.state.session_factory() as db:
+        analysis = asyncio.run(
+            gw.analyze_structure(
+                db=db,
+                payload=StructureAnalyzeRequest(mission_id=mid, scene_ref="synthetic_rubble_01"),
+            )
+        )
+        assert len(analysis.blocks) == 5
+        assert len(analysis.entry_holes) == 1
+        assert analysis.entry_holes[0].hole_id == "E1"
+        assert any(b.block_id == "B01" and b.classification == BlockClassification.AMBER for b in analysis.blocks)
+
+        shoring = asyncio.run(
+            gw.evaluate_shoring(
+                db=db,
+                payload=ShoringRequest(
+                    mission_id=mid,
+                    load_kg=200.0,
+                    proposed_locations=[
+                        ShoringLocation(
+                            shoring_id="B04",
+                            position=Point3D(x=0.0, y=0.0, z=1.3),
+                            capacity_kn=80.0,
+                        )
+                    ],
+                ),
+            )
+        )
+        assert shoring.factor_of_safety > 2.0
+        assert shoring.meets_target_fos is True
+        assert shoring.recommended is True
+
+    with TestClient(structural_app) as s_client:
+        rb = s_client.get("/api/structure/rigid-body-check/synthetic_rubble_01")
+        assert rb.status_code == 200
+        assert set(rb.json()["displacements_m"]) == {"B01", "B02", "B03", "B04", "B05"}

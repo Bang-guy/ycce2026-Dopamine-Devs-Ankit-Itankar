@@ -1,12 +1,20 @@
 {
   "mission_id": "DEMO-MISSION-001",
   "scene_id": "synthetic_rubble_01",
+  "entry_holes": [
+    {
+      "hole_id": "E1",
+      "position": { "x": 0.0, "y": -1.6, "z": 0.35 },
+      "clearance_m": 0.85
+    }
+  ],
   "blocks": [
     {
       "id": "B01",
       "center": { "x": 0.0, "y": 0.0, "z": 0.25 },
       "dimensions_m": [2.0, 1.0, 0.5],
       "support_ids": ["ground"],
+      "residual_bearing_capacity_kpa": 240.0,
       "defects": []
     },
     {
@@ -14,6 +22,7 @@
       "center": { "x": 1.5, "y": 0.0, "z": 0.75 },
       "dimensions_m": [1.0, 1.0, 0.5],
       "support_ids": ["B01"],
+      "residual_bearing_capacity_kpa": 185.0,
       "defects": [
         { "type": "surface_crack", "severity": "LOW" }
       ]
@@ -23,6 +32,7 @@
       "center": { "x": -1.0, "y": 0.0, "z": 0.75 },
       "dimensions_m": [1.0, 1.0, 0.5],
       "support_ids": ["B01"],
+      "residual_bearing_capacity_kpa": 220.0,
       "defects": []
     },
     {
@@ -30,6 +40,7 @@
       "center": { "x": 0.0, "y": 0.0, "z": 1.3 },
       "dimensions_m": [1.0, 1.0, 0.6],
       "support_ids": ["B02", "B03"],
+      "residual_bearing_capacity_kpa": 145.0,
       "defects": [
         { "type": "spalling", "severity": "MEDIUM" }
       ]
@@ -39,6 +50,7 @@
       "center": { "x": 0.0, "y": 1.4, "z": 0.45 },
       "dimensions_m": [1.0, 0.8, 0.9],
       "support_ids": ["ground"],
+      "residual_bearing_capacity_kpa": 95.0,
       "defects": [
         { "type": "unknown_condition", "severity": "HIGH" }
       ]

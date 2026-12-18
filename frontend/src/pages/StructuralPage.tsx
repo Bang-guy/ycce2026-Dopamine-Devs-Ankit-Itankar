@@ -23,6 +23,7 @@ interface StructuralPageProps {
   artifacts: UploadedArtifactResponse[];
   structureError: string | null;
   onRunStructureAnalysis: (sceneId: string) => Promise<void>;
+  onEvaluateShoring: (blockId: string, capacityKn: number) => Promise<void>;
   onRefreshArtifacts: () => Promise<void>;
 }
 
@@ -35,11 +36,14 @@ export function StructuralPage({
   artifacts,
   structureError,
   onRunStructureAnalysis,
+  onEvaluateShoring,
   onRefreshArtifacts,
 }: StructuralPageProps) {
   const [filter, setFilter] = useState<"ALL" | BlockClassification>("ALL");
   const [sceneId, setSceneId] = useState("synthetic_rubble_01");
   const [analyzing, setAnalyzing] = useState(false);
+  const [shoringCapKn, setShoringCapKn] = useState("60");
+  const [shoringBusy, setShoringBusy] = useState(false);
 
   if (!mission) {
     return (
@@ -282,8 +286,38 @@ export function StructuralPage({
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-sky-400" />
             <h3 className="text-sm font-semibold text-slate-100">
-              Shoring & Factor of Safety
+              Shoring & Factor of Safety (200 kg Load)
             </h3>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="text-xs text-slate-400">Prop Capacity (kN):</label>
+            <input
+              type="number"
+              min="5"
+              step="5"
+              value={shoringCapKn}
+              onChange={(e) => setShoringCapKn(e.target.value)}
+              className="w-20 rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-slate-100"
+            />
+            <button
+              type="button"
+              disabled={shoringBusy || structure.blocks.length === 0}
+              onClick={() => {
+                const target =
+                  structure.blocks.find((b) => b.keystone || b.classification !== "GREEN") ??
+                  structure.blocks[0];
+                if (!target) return;
+                setShoringBusy(true);
+                void onEvaluateShoring(
+                  target.block_id,
+                  Number(shoringCapKn) || 60
+                ).finally(() => setShoringBusy(false));
+              }}
+              className="rounded bg-sky-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+            >
+              {shoringBusy ? "Checking..." : "Evaluate Shoring"}
+            </button>
           </div>
 
           {shoring ? (

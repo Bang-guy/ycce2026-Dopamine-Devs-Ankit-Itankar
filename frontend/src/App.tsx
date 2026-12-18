@@ -181,6 +181,30 @@ export function App() {
     }
   };
 
+  const handleEvaluateShoring = async (blockId: string, capacityKn: number) => {
+    if (!selectedMissionId || !structure) return;
+    setStructureError(null);
+    const blk = structure.blocks.find((b) => b.block_id === blockId);
+    if (!blk) return;
+    try {
+      const res = await rescueApi.evaluateShoring(
+        selectedMissionId,
+        blockId,
+        blk.center,
+        capacityKn,
+        200
+      );
+      setShoring(res);
+      await refreshSystem();
+    } catch (err) {
+      setStructureError(
+        err instanceof ApiError
+          ? err.message
+          : "PC 3 shoring evaluation unavailable."
+      );
+    }
+  };
+
   const handlePlanRoute = async (
     target: Point3D,
     entryHoleId?: string,
@@ -259,6 +283,7 @@ export function App() {
           artifacts={artifacts}
           structureError={structureError}
           onRunStructureAnalysis={handleRunStructureAnalysis}
+          onEvaluateShoring={handleEvaluateShoring}
           onRefreshArtifacts={() => loadMissionData(selectedMissionId)}
         />
       )}
