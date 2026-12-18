@@ -30,6 +30,10 @@ The bundled `synthetic_rubble_01` scenario can be loaded from
 `data/rubble/scenarios/synthetic_rubble_01.json`. It is synthetic test data,
 not a validated model of a real structure.
 
+`engines.structural.geometry.scene_to_mesh` converts the validated scene into
+a Trimesh scene with one metre-based box mesh per block. This is geometry for
+inspection and visualization only; it does not calculate structural stability.
+
 ## Safety and modeling limitations
 
 The initial implementation validates scenes and applies the project keystone threshold:

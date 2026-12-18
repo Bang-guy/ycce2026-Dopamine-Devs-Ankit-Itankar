@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from engines.structural.api import app
 from engines.structural import scene_loader
+from engines.structural.geometry import scene_to_mesh
 
 
 client = TestClient(app)
@@ -139,3 +140,35 @@ def test_rubble_scene_rejects_unknown_support_reference():
     assert response.status_code == 422
     details = " ".join(error["msg"] for error in response.json()["detail"])
     assert "unknown supports" in details
+
+
+def test_synthetic_scene_builds_one_mesh_per_block():
+    scene = scene_loader.load_scenario("synthetic_rubble_01")
+
+    mesh_scene = scene_to_mesh(scene)
+
+    expected_ids = {block.id for block in scene.blocks}
+    assert set(mesh_scene.geometry) == expected_ids
+    assert mesh_scene.metadata["mission_id"] == scene.mission_id
+    assert mesh_scene.metadata["units"] == "m"
+
+
+def test_block_mesh_bounds_match_center_and_dimensions():
+    scene = scene_loader.load_scenario("synthetic_rubble_01")
+    mesh_scene = scene_to_mesh(scene)
+
+    for block in scene.blocks:
+        mesh = mesh_scene.geometry[block.id]
+        center = [block.center.x, block.center.y, block.center.z]
+        expected_bounds = [
+            [c - dimension / 2 for c, dimension in zip(center, block.dimensions_m)],
+            [c + dimension / 2 for c, dimension in zip(center, block.dimensions_m)],
+        ]
+        actual_bounds = mesh.bounds.tolist()
+
+        assert all(
+            abs(actual - expected) < 1e-6
+            for actual_row, expected_row in zip(actual_bounds, expected_bounds)
+            for actual, expected in zip(actual_row, expected_row)
+        )
+        assert mesh.metadata["block_id"] == block.id
