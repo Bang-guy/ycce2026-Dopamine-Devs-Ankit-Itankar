@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -10,6 +11,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.getenv("SUBSURFACE_DATA_DIR", str(BASE_DIR / "data")))
 UPLOAD_DIR = Path(os.getenv("SUBSURFACE_UPLOAD_DIR", str(DATA_DIR / "uploads")))
 DB_PATH = Path(os.getenv("SUBSURFACE_DB_PATH", str(DATA_DIR / "subsurface.db")))
+
+_PC3_VENV_PYTHON = BASE_DIR / ".venv-pc3" / "Scripts" / "python.exe"
+DEFAULT_STRUCTURAL_PYTHON = (
+    _PC3_VENV_PYTHON if _PC3_VENV_PYTHON.is_file() else Path(sys.executable)
+)
 
 
 @dataclass(frozen=True)
@@ -23,11 +29,17 @@ class Settings:
     db_path: Path = DB_PATH
     upload_dir: Path = UPLOAD_DIR
 
-    # Engine integration modes: "mock" (parallel dev/offline fallback) or "remote" (LAN HTTP)
-    pc2_mode: str = os.getenv("PC2_MODE", "mock").lower()
+    # PC 2 Life Detection integration mode: "not_integrated" | "mock" | "remote"
+    pc2_mode: str = os.getenv("PC2_MODE", "not_integrated").lower()
     pc2_base_url: str = os.getenv("PC2_BASE_URL", "http://127.0.0.1:8001").rstrip("/")
-    pc3_mode: str = os.getenv("PC3_MODE", "mock").lower()
+
+    # PC 3 Structural Engine mode: "local" (managed on 127.0.0.1:8002) | "remote" | "mock"
+    pc3_mode: str = os.getenv("PC3_MODE", "local").lower()
     pc3_base_url: str = os.getenv("PC3_BASE_URL", "http://127.0.0.1:8002").rstrip("/")
+    pc3_auto_start: bool = os.getenv("PC3_AUTO_START", "true").lower() in ("1", "true", "yes")
+    structural_python: Path = Path(
+        os.getenv("SUBSURFACE_STRUCTURAL_PYTHON", str(DEFAULT_STRUCTURAL_PYTHON))
+    )
     engine_timeout_sec: float = float(os.getenv("ENGINE_TIMEOUT_SEC", "10.0"))
 
     # Local optional LLM (Ollama)

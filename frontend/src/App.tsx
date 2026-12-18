@@ -68,41 +68,55 @@ export function App() {
     }
   }, []);
 
-  const loadMissionData = useCallback(async (missionId: string | null) => {
-    if (!missionId) {
-      setDetection(null);
-      setStructure(null);
-      setShoring(null);
-      setRoutes(null);
-      setArtifacts([]);
-      return;
-    }
-    try {
-      const [det, str, sh, rts, arts] = await Promise.all([
-        rescueApi.getDetectionResults(missionId),
-        rescueApi.getStructureResults(missionId),
-        rescueApi.getShoringResults(missionId),
-        rescueApi.getRoutes(missionId),
-        rescueApi.listArtifacts(missionId),
-      ]);
-      setDetection(det);
-      setStructure(str);
-      setShoring(sh);
-      setRoutes(rts);
-      setArtifacts(arts.artifacts);
-      setRouteError(null);
-    } catch {
-      // Errors on individual polling handled via health banner
-    }
-  }, []);
+  const loadMissionData = useCallback(
+    async (mission: MissionResponse | null) => {
+      if (!mission) {
+        setDetection(null);
+        setStructure(null);
+        setShoring(null);
+        setRoutes(null);
+        setArtifacts([]);
+        return;
+      }
+      try {
+        const [det, str, sh, rts, arts] = await Promise.all([
+          mission.has_detection_result
+            ? rescueApi.getDetectionResults(mission.mission_id)
+            : Promise.resolve(null),
+          mission.has_structural_result
+            ? rescueApi.getStructureResults(mission.mission_id)
+            : Promise.resolve(null),
+          mission.has_structural_result
+            ? rescueApi.getShoringResults(mission.mission_id)
+            : Promise.resolve(null),
+          mission.has_route_plan
+            ? rescueApi.getRoutes(mission.mission_id)
+            : Promise.resolve(null),
+          rescueApi.listArtifacts(mission.mission_id),
+        ]);
+        setDetection(det);
+        setStructure(str);
+        setShoring(sh);
+        setRoutes(rts);
+        setArtifacts(arts.artifacts);
+        setRouteError(null);
+      } catch {
+        // Errors on individual polling handled via health banner
+      }
+    },
+    []
+  );
+
+  const selectedMission =
+    missions.find((m) => m.mission_id === selectedMissionId) ?? null;
 
   useEffect(() => {
     void refreshSystem();
   }, [refreshSystem]);
 
   useEffect(() => {
-    void loadMissionData(selectedMissionId);
-  }, [selectedMissionId, loadMissionData]);
+    void loadMissionData(selectedMission);
+  }, [selectedMission, loadMissionData]);
 
   const syncState = useMissionSync(selectedMissionId ?? "*", (evt) => {
     if (evt.event === "mission_updated") {
@@ -116,7 +130,7 @@ export function App() {
         evt.event === "shoring_updated" ||
         evt.event === "artifact_uploaded")
     ) {
-      void loadMissionData(selectedMissionId);
+      void refreshSystem();
     }
   });
 
@@ -228,9 +242,6 @@ export function App() {
     }
   };
 
-  const selectedMission =
-    missions.find((m) => m.mission_id === selectedMissionId) ?? null;
-
   return (
     <Layout
       activeSection={section}
@@ -269,7 +280,7 @@ export function App() {
           mission={selectedMission}
           detection={detection}
           artifacts={artifacts}
-          onRefreshArtifacts={() => loadMissionData(selectedMissionId)}
+          onRefreshArtifacts={() => loadMissionData(selectedMission)}
         />
       )}
 
@@ -284,7 +295,7 @@ export function App() {
           structureError={structureError}
           onRunStructureAnalysis={handleRunStructureAnalysis}
           onEvaluateShoring={handleEvaluateShoring}
-          onRefreshArtifacts={() => loadMissionData(selectedMissionId)}
+          onRefreshArtifacts={() => loadMissionData(selectedMission)}
         />
       )}
 

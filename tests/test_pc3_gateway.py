@@ -21,10 +21,12 @@ from backend.services.pc3_gateway import PC3Gateway
 
 
 def _make_client(tmp_path: Path, **overrides) -> TestClient:
+    defaults = {"pc3_auto_start": False}
+    defaults.update(overrides)
     settings = Settings(
         db_path=tmp_path / "test_pc3_gw.db",
         upload_dir=tmp_path / "uploads",
-        **overrides,
+        **defaults,
     )
     return TestClient(create_app(settings))
 
@@ -151,6 +153,7 @@ def test_pc3_gateway_translates_and_preserves_amber_no_load_path(tmp_path: Path)
         upload_dir=tmp_path / "uploads",
         pc3_mode="remote",
         pc3_base_url="http://pc3.local:8002",
+        pc3_auto_start=False,
     )
     app = create_app(settings)
     with TestClient(app) as client:
@@ -189,6 +192,7 @@ def test_pc3_gateway_handles_timeout_and_shoring_incomplete(tmp_path: Path) -> N
         upload_dir=tmp_path / "uploads",
         pc3_mode="remote",
         pc3_base_url="http://pc3.local:8002",
+        pc3_auto_start=False,
     )
     app = create_app(settings)
     with TestClient(app) as client:
@@ -243,6 +247,7 @@ def test_live_gateway_against_structural_engine_asgi_and_pybullet(tmp_path: Path
         upload_dir=tmp_path / "uploads",
         pc3_mode="remote",
         pc3_base_url="http://pc3.local:8002",
+        pc3_auto_start=False,
     )
     app = create_app(settings)
     with TestClient(app) as client:

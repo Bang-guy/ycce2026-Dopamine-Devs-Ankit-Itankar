@@ -11,7 +11,7 @@ from .models import (
     StructuralAnalysisRequest,
     StructuralAnalysisResponse,
 )
-from .pybullet_check import run_rigid_body_settling_check
+from .pybullet_check import HAS_PYBULLET, run_rigid_body_settling_check
 from .scene_loader import load_scenario
 from .shoring import evaluate_shoring_with_mechanics
 from .simulation import HAS_OPENSEES
@@ -28,6 +28,7 @@ def health() -> dict:
         "status": "ok",
         "engine": "structural-intelligence",
         "openseespy_available": HAS_OPENSEES,
+        "pybullet_available": HAS_PYBULLET,
     }
 
 
@@ -127,7 +128,10 @@ def rigid_body_check(scene_id: str) -> dict:
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
-    displacements_m = run_rigid_body_settling_check(scene)
+    try:
+        displacements_m = run_rigid_body_settling_check(scene)
+    except RuntimeError as error:
+        raise HTTPException(status_code=501, detail=str(error)) from error
     return {
         "scene_id": scene.scene_id,
         "method": "PyBullet rigid-body contact check (non-FEA visualization check)",

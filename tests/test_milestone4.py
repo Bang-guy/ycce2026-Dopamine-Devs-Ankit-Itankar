@@ -16,6 +16,7 @@ def _make_client(tmp_path: Path) -> TestClient:
     settings = Settings(
         db_path=tmp_path / "test_m4.db",
         upload_dir=tmp_path / "uploads",
+        pc3_auto_start=False,
     )
     app = create_app(settings)
     return TestClient(app)

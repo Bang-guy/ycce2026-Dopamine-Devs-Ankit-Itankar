@@ -21,6 +21,7 @@ from backend.routes.routing import router as routing_router
 from backend.routes.structural import router as structural_router
 from backend.routes.sync import router as sync_router
 from backend.routes.uploads import router as uploads_router
+from backend.services.local_structural_manager import LocalStructuralManager
 
 
 def create_app(custom_settings: Settings | None = None) -> FastAPI:
@@ -32,12 +33,15 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     engine = create_sqlite_engine(settings.db_path)
     session_factory = create_session_factory(engine)
     init_db(engine)
+    structural_manager = LocalStructuralManager(settings)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        await structural_manager.ensure_running()
         try:
             yield
         finally:
+            structural_manager.stop()
             engine.dispose()
 
     app = FastAPI(
@@ -49,6 +53,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = session_factory
+    app.state.structural_manager = structural_manager
 
     app.add_middleware(
         CORSMiddleware,

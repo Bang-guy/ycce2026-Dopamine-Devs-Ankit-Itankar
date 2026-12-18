@@ -9,7 +9,13 @@ from __future__ import annotations
 from math import prod, sqrt
 from typing import Dict
 
-import pybullet as p
+try:
+    import pybullet as p
+
+    HAS_PYBULLET = True
+except ImportError:  # pragma: no cover - optional when pybullet wheel absent in Python 3.11
+    p = None
+    HAS_PYBULLET = False
 
 from .models import RubbleScene
 
@@ -21,10 +27,12 @@ def run_rigid_body_settling_check(
     steps: int = 120,
 ) -> Dict[str, float]:
     """Run headless PyBullet rigid-body check and return displacement magnitude (m) per block."""
+    if not HAS_PYBULLET or p is None:
+        raise RuntimeError("PyBullet is not installed in this Python environment")
+
     client_id = p.connect(p.DIRECT)
     try:
         p.setGravity(0, 0, -9.81, physicsClientId=client_id)
-        # Ground plane at z=0
         plane_shape = p.createCollisionShape(
             p.GEOM_BOX, halfExtents=[50.0, 50.0, 0.5], physicsClientId=client_id
         )

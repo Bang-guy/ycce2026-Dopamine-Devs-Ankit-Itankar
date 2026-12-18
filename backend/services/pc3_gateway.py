@@ -130,12 +130,11 @@ class PC3Gateway:
         self.transport = transport
 
     def _require_remote_mode(self) -> None:
-        if self.settings.pc3_mode != "remote":
+        if self.settings.pc3_mode not in ("local", "remote"):
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail=(
-                    "PC 3 Structural Engine is not connected (PC3_MODE is not set to 'remote'). "
-                    "Start PC 3 on port 8002 and set PC3_MODE=remote to run live structural analysis."
+                    "Structural Engine is disabled (PC3_MODE must be 'local' or 'remote')."
                 ),
             )
 
