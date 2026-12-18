@@ -22,8 +22,13 @@ Run the structural API tests with:
 ## Provided endpoints
 
 - `GET /health`
+- `GET /api/structure/scenarios/{scene_id}`
 - `POST /api/structure/analyze`
 - `POST /api/structure/shoring`
+
+The bundled `synthetic_rubble_01` scenario can be loaded from
+`data/rubble/scenarios/synthetic_rubble_01.json`. It is synthetic test data,
+not a validated model of a real structure.
 
 ## Safety and modeling limitations
 

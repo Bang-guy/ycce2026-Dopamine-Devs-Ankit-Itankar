@@ -1,7 +1,8 @@
 from enum import Enum
+from math import isfinite
 from typing import Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class Classification(str, Enum):
@@ -11,9 +12,9 @@ class Classification(str, Enum):
 
 
 class Point3D(BaseModel):
-    x: float
-    y: float
-    z: float
+    x: float = Field(allow_inf_nan=False)
+    y: float = Field(allow_inf_nan=False)
+    z: float = Field(allow_inf_nan=False)
 
 
 class Defect(BaseModel):
@@ -29,11 +30,36 @@ class RubbleBlock(BaseModel):
     defects: List[Defect] = Field(default_factory=list)
     residual_bearing_capacity_kpa: Optional[float] = Field(default=None, ge=0)
 
+    @field_validator("dimensions_m")
+    @classmethod
+    def dimensions_must_be_positive_and_finite(cls, dimensions: List[float]) -> List[float]:
+        if any(not isfinite(dimension) or dimension <= 0 for dimension in dimensions):
+            raise ValueError("block dimensions must be finite values greater than zero")
+        return dimensions
+
 
 class RubbleScene(BaseModel):
     mission_id: str = Field(min_length=1)
     scene_id: str = Field(min_length=1)
-    blocks: List[RubbleBlock] = Field(default_factory=list)
+    blocks: List[RubbleBlock] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_block_references(self) -> "RubbleScene":
+        block_ids = [block.id for block in self.blocks]
+        if len(block_ids) != len(set(block_ids)):
+            raise ValueError("block IDs must be unique within a scene")
+
+        known_ids = set(block_ids)
+        for block in self.blocks:
+            unknown_supports = set(block.support_ids) - known_ids - {"ground"}
+            if unknown_supports:
+                raise ValueError(
+                    f"block {block.id!r} references unknown supports: "
+                    f"{', '.join(sorted(unknown_supports))}"
+                )
+            if block.id in block.support_ids:
+                raise ValueError(f"block {block.id!r} cannot support itself")
+        return self
 
 
 class BlockAnalysis(BaseModel):

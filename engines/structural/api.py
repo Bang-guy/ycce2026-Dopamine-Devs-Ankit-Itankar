@@ -1,12 +1,14 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 
 from .analysis import analyze_scene, evaluate_shoring
 from .models import (
+    RubbleScene,
     ShoringRequest,
     ShoringResponse,
     StructuralAnalysisRequest,
     StructuralAnalysisResponse,
 )
+from .scene_loader import load_scenario
 
 app = FastAPI(
     title="SUB-SURFACE PC 3 Structural Intelligence",
@@ -17,6 +19,16 @@ app = FastAPI(
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "engine": "structural-intelligence"}
+
+
+@app.get("/api/structure/scenarios/{scene_id}", response_model=RubbleScene)
+def get_scenario(scene_id: str) -> RubbleScene:
+    try:
+        return load_scenario(scene_id)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 @app.post("/api/structure/analyze", response_model=StructuralAnalysisResponse)

@@ -1,6 +1,9 @@
+import json
+
 from fastapi.testclient import TestClient
 
 from engines.structural.api import app
+from engines.structural import scene_loader
 
 
 client = TestClient(app)
@@ -81,3 +84,58 @@ def test_shoring_recommends_only_fos_two_or_higher():
     body = response.json()
     assert body["status"] == "EVALUATED"
     assert body["recommended_configuration_id"] == "SHORE-B"
+
+
+def test_synthetic_scenario_endpoint_returns_validated_scene():
+    response = client.get("/api/structure/scenarios/synthetic_rubble_01")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["scene_id"] == "synthetic_rubble_01"
+    assert body["mission_id"] == "DEMO-MISSION-001"
+    assert [block["id"] for block in body["blocks"]] == [
+        "B01",
+        "B02",
+        "B03",
+        "B04",
+        "B05",
+    ]
+
+
+def test_unknown_scenario_returns_not_found():
+    response = client.get("/api/structure/scenarios/not-a-real-scene")
+
+    assert response.status_code == 404
+    assert "not found" in response.json()["detail"]
+
+
+def test_invalid_scenario_geometry_returns_validation_error(tmp_path, monkeypatch):
+    scenario = rubble_scene()
+    scenario["scene_id"] = "invalid_scene"
+    scenario["blocks"][0]["dimensions_m"] = [1.0, 0.0, 1.0]
+    scenario_dir = tmp_path / "scenarios"
+    scenario_dir.mkdir()
+    (scenario_dir / "invalid_scene.json").write_text(
+        json.dumps(scenario),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(scene_loader, "SCENARIOS_DIR", scenario_dir)
+
+    response = client.get("/api/structure/scenarios/invalid_scene")
+
+    assert response.status_code == 422
+    assert "dimensions must be finite values greater than zero" in response.json()["detail"]
+
+
+def test_rubble_scene_rejects_unknown_support_reference():
+    scene = rubble_scene()
+    scene["blocks"][0]["support_ids"] = ["MISSING"]
+
+    response = client.post(
+        "/api/structure/analyze",
+        json={"scene": scene, "simulated_displacements_m": {}},
+    )
+
+    assert response.status_code == 422
+    details = " ".join(error["msg"] for error in response.json()["detail"])
+    assert "unknown supports" in details
